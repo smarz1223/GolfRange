@@ -339,6 +339,7 @@ var store = {
   sessions: lsJson('gr.sessions',{}),
   dirtyShots: lsJson('gr.dirtyShots',{}),
   dirtySessions: lsJson('gr.dirtySessions',{}),
+  deleted: lsJson('gr.deleted',{}),
   active: lsGet('gr.active')||''
 };
 var version = Date.now();
@@ -347,6 +348,7 @@ function persist(){
   lsSet('gr.sessions',JSON.stringify(store.sessions));
   lsSet('gr.dirtyShots',JSON.stringify(store.dirtyShots));
   lsSet('gr.dirtySessions',JSON.stringify(store.dirtySessions));
+  lsSet('gr.deleted',JSON.stringify(store.deleted));
   lsSet('gr.active',store.active||'');
 }
 function markShot(id){ store.dirtyShots[id]=++version; }
@@ -397,9 +399,9 @@ var ui = {
 var charts=[];
 
 /* ================= sync ================= */
-var sync = {state:'idle', error:'', flushing:false, timer:null, lastPull:0};
+var sync = {state:'idle', error:'', flushing:false, timer:null, lastPull:0, lastFlush:0};
 function scriptUrl(){ return (lsGet('gr.url') || (window.GOLF_CONFIG&&window.GOLF_CONFIG.scriptUrl) || '').trim(); }
-function pendingCount(){ return Object.keys(store.dirtyShots).length + Object.keys(store.dirtySessions).length; }
+function pendingCount(){ return Object.keys(store.dirtyShots).length + Object.keys(store.dirtySessions).length + Object.keys(store.deleted).length; }
 
 function updatePill(){
   var pill=document.getElementById('pill'), txt=document.getElementById('pilltxt'); if(!pill) return;
@@ -432,19 +434,22 @@ function flush(){
   var url=scriptUrl();
   if(!url){ updatePill(); return Promise.resolve({ok:false,none:true}); }
   if(sync.flushing) return Promise.resolve({ok:false,busy:true});
-  var sIds=Object.keys(store.dirtySessions), hIds=Object.keys(store.dirtyShots);
-  if(!sIds.length && !hIds.length){ sync.error=''; updatePill(); return Promise.resolve({ok:true,sent:0}); }
-  var sentS={}, sentH={};
+  var sIds=Object.keys(store.dirtySessions), hIds=Object.keys(store.dirtyShots), dIds=Object.keys(store.deleted);
+  if(!sIds.length && !hIds.length && !dIds.length){ sync.error=''; updatePill(); return Promise.resolve({ok:true,sent:0}); }
+  var sentS={}, sentH={}, sentD={};
+  dIds.forEach(function(id){ sentD[id]=store.deleted[id]; });
   var sessions=sIds.map(function(id){ sentS[id]=store.dirtySessions[id]; var s=store.sessions[id]; return {id:s.id,date:s.date,ts:s.ts,balls:s.balls,clubs:s.clubs.join(', '),planJson:s.planJson,status:s.status,updated:s.updated||''}; });
   var shots=hIds.map(function(id){ sentH[id]=store.dirtyShots[id]; return store.shots[id]; });
   sync.flushing=true; updatePill();
-  return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upsert',sessions:sessions,shots:shots}),redirect:'follow'})
+  return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upsert',deleteSessionIds:dIds,sessions:sessions,shots:shots}),redirect:'follow'})
     .then(readResponse)
-    .then(function(){
+    .then(function(j){
+      if(dIds.length && typeof j.deleted!=='number') throw new Error('Deleting rounds needs the newest Code.gs. Paste it into Apps Script and deploy a new version.');
       sIds.forEach(function(id){ if(store.dirtySessions[id]===sentS[id]) delete store.dirtySessions[id]; });
       hIds.forEach(function(id){ if(store.dirtyShots[id]===sentH[id]) delete store.dirtyShots[id]; });
-      sync.error=''; persist();
-      return {ok:true,sent:sessions.length+shots.length};
+      dIds.forEach(function(id){ if(store.deleted[id]===sentD[id]) delete store.deleted[id]; });
+      sync.error=''; sync.lastFlush=Date.now(); persist();
+      return {ok:true,sent:sessions.length+shots.length+dIds.length};
     })
     .catch(function(e){
       sync.error=(e&&e.message)||'Could not reach the script.';
@@ -465,12 +470,15 @@ function normShot(r){
 }
 function pull(){
   var url=scriptUrl(); if(!url) return Promise.resolve({ok:false,none:true});
+  var pullStart=Date.now();
   return fetch(url+(url.indexOf('?')>-1?'&':'?')+'action=all&_='+Date.now(),{redirect:'follow'})
     .then(readResponse)
     .then(function(j){
-      var count=0;
-      (j.shots||[]).forEach(function(r){ if(!store.dirtyShots[r.id]){ store.shots[r.id]=normShot(r); count++; } });
+      var count=0, srvShots={}, srvSess={};
+      (j.shots||[]).forEach(function(r){ srvShots[r.id]=1; if(store.deleted[r.sessionId]) return; if(!store.dirtyShots[r.id]){ store.shots[r.id]=normShot(r); count++; } });
       (j.sessions||[]).forEach(function(r){
+        srvSess[r.id]=1;
+        if(store.deleted[r.id]) return;
         if(store.dirtySessions[r.id]) return;
         var plan=planFromJson(r.planJson);
         store.sessions[r.id]={id:String(r.id),date:String(r.date),ts:String(r.ts),balls:Number(r.balls)||plan.length,
@@ -478,6 +486,17 @@ function pull(){
           planJson:String(r.planJson||''),plan:plan,status:String(r.status||'done'),updated:String(r.updated||'')};
         count++;
       });
+      // Rounds deleted on another device: drop what the Sheet no longer has, but only
+      // synced rows, and only if nothing was being written while this request ran.
+      if(Array.isArray(j.shots) && Array.isArray(j.sessions) && !sync.flushing && sync.lastFlush<pullStart){
+        Object.keys(store.shots).forEach(function(k){ if(!srvShots[k] && !store.dirtyShots[k]) delete store.shots[k]; });
+        Object.keys(store.sessions).forEach(function(k){
+          if(!srvSess[k] && !store.dirtySessions[k]){
+            delete store.sessions[k];
+            if(store.active===k){ store.active=''; ui.cursorSess=''; ui.pending=null; }
+          }
+        });
+      }
       persist(); sync.error=''; sync.lastPull=Date.now(); updatePill();
       return {ok:true,count:count};
     })
@@ -540,6 +559,16 @@ function endSession(){
   sess.status='done'; sess.updated=new Date().toISOString();
   store.active=''; ui.cursorSess=''; ui.pending=null; ui.summaryId=sess.id; markSession(sess.id);
   persist(); queueFlush(); closeModal(); render();
+}
+
+function deleteRound(id){
+  Object.keys(store.shots).forEach(function(k){ if(store.shots[k].sessionId===id){ delete store.shots[k]; delete store.dirtyShots[k]; } });
+  delete store.sessions[id]; delete store.dirtySessions[id];
+  store.deleted[id]=++version;
+  if(store.active===id){ store.active=''; ui.cursorSess=''; ui.pending=null; }
+  if(ui.summaryId===id) ui.summaryId='';
+  delete ui.open[id];
+  persist(); queueFlush(300); closeModal(); toast('Round deleted.'); render();
 }
 
 function saveEdit(){
@@ -714,7 +743,7 @@ function historyView(){
           var cls=x.mishit==='Y'?'bad':(isGood(x)?'good':'');
           return '<button class="shotchip '+cls+'" data-act="editShot" data-id="'+esc(x.id)+'"><b>'+esc(x.club)+'</b><span>'+esc(outcomeText(x))+', '+esc(x.distance)+'</span></button>';
         }).join('');
-      }).join('')+'</div>';
+      }).join('')+'<div class="btns"><button class="btn danger" data-act="askDelete" data-id="'+esc(s.id)+'">Delete this round</button></div></div>';
     }
     return h+'</div>';
   }).join('');
@@ -862,7 +891,7 @@ function settingsView(){
     +'<div class="btns"><button class="btn" data-act="saveUrl">Save and sync</button><button class="btn alt" data-act="syncNow">Sync now</button></div>'
     +msg
     +'<p class="note">'+esc(state)+' This device holds '+n+' shots.</p></div>'
-    +'<div class="card"><h3>About</h3><p class="note" style="margin:0">Shots save on your phone first, then sync to the Sheet in the background. Editing a shot overwrites it in the Sheet. Open a round in History to fix a mis-tap.</p></div>';
+    +'<div class="card"><h3>About</h3><p class="note" style="margin:0">Shots save on your phone first, then sync to the Sheet in the background. Editing a shot overwrites it in the Sheet. Open a round in History to fix a mis-tap or delete the whole round.</p></div>';
 }
 
 /* ================= modal + toast ================= */
@@ -872,6 +901,7 @@ function openEdit(id){
   renderEdit();
 }
 function renderEdit(){
+  hideToast();
   var e=ui.edit; if(!e) return; var s=store.shots[e.id];
   var m=document.getElementById('modal');
   m.className='scrim';
@@ -885,12 +915,24 @@ function renderEdit(){
     +'<div class="btns two"><button class="btn alt" data-act="closeModal">Cancel</button><button class="btn" data-act="saveEdit">Save</button></div></div>';
 }
 function askEnd(){
+  hideToast();
   var m=document.getElementById('modal'); m.className='scrim';
   var n=sessionShots(store.active).length;
   m.innerHTML='<div class="sheet" role="dialog" aria-modal="true"><h2 style="font-size:22px">End this round?</h2>'
     +'<p class="muted" style="margin:6px 0 0">'+(n? 'You have logged '+n+' shots. They are kept and the round shows in History.' : 'No shots are logged yet, so this round will be discarded.')+'</p>'
     +'<div class="btns two"><button class="btn alt" data-act="closeModal">Keep going</button><button class="btn danger" data-act="confirmEnd">End round</button></div></div>';
 }
+function askDelete(id){
+  hideToast();
+  var sess=store.sessions[id]; if(!sess) return;
+  var n=sessionShots(id).length;
+  var m=document.getElementById('modal'); m.className='scrim';
+  m.innerHTML='<div class="sheet" role="dialog" aria-modal="true"><h2 style="font-size:22px">Delete this round?</h2>'
+    +'<p style="margin:6px 0 0"><b>'+esc(fmtDay(sess.date))+'</b>, '+n+' shot'+(n===1?'':'s')+'.</p>'
+    +'<p class="muted" style="margin:6px 0 0">'+(scriptUrl()?'This also removes the round from your Google Sheet. ':'')+'It cannot be undone.</p>'
+    +'<div class="btns two"><button class="btn alt" data-act="closeModal">Keep it</button><button class="btn danger" data-act="confirmDelete" data-id="'+esc(id)+'">Delete round</button></div></div>';
+}
+function hideToast(){ var t=document.getElementById('toast'); if(t) t.className='toast hidden'; }
 function closeModal(){ var m=document.getElementById('modal'); m.className='hidden'; m.innerHTML=''; ui.edit=null; }
 var toastTimer=null;
 function toast(t){
@@ -931,6 +973,8 @@ document.addEventListener('click',function(ev){
     case 'showAll': ui.showAll=!ui.showAll; y=window.scrollY; view(); window.scrollTo(0,y); break;
     case 'askEnd': askEnd(); break;
     case 'confirmEnd': endSession(); break;
+    case 'askDelete': askDelete(el.dataset.id); break;
+    case 'confirmDelete': deleteRound(el.dataset.id); break;
     case 'newRound': ui.summaryId=''; render(); break;
     case 'histToggle': ui.open[el.dataset.id]=!ui.open[el.dataset.id]; y=window.scrollY; view(); window.scrollTo(0,y); break;
     case 'editShot': openEdit(el.dataset.id); break;
