@@ -91,11 +91,12 @@ input[type=date],input[type=number],input[type=url],input[type=text]{width:100%;
 
 /* scoreboard / session */
 .board{background:var(--green);color:#fff;border-radius:12px;padding:14px;border:3px solid var(--green-deep);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
-.hole-head{display:flex;gap:12px;align-items:center}
-.holeno{flex:none;width:62px;height:62px;border-radius:6px;background:#fff;color:var(--green);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-weight:800;font-size:36px}
+.hole-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.holeno{flex:none;width:48px;height:48px;border-radius:6px;background:#fff;color:var(--green);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-weight:800;font-size:28px}
+.hh-nav{margin-left:auto;display:flex;gap:6px}
 .hole-meta{font-size:18px;line-height:1.2}
 .hole-meta b{font-family:var(--serif);font-size:20px}
-.hole-meta .sub{opacity:.85;font-size:15px}
+.hole-meta .sub{opacity:.85;font-size:14px;white-space:nowrap}
 .shotline{margin-top:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
 .club{font-family:var(--serif);font-weight:800;font-size:36px;line-height:1.05;color:var(--gold)}
 .togo{font-size:16px;text-align:right;opacity:.95}
@@ -125,10 +126,9 @@ input[type=date],input[type=number],input[type=url],input[type=text]{width:100%;
 .mishit{position:relative}
 .mishit.sel{outline:3px solid #fff;outline-offset:1px;animation:pop .24s ease-out}
 .mishit .chk{left:16px;right:auto;margin:auto 0;width:30px;height:30px;stroke:#fff}
-.navrow{display:grid;grid-template-columns:1fr 1.7fr;gap:10px;margin-top:12px}
-.nbtn{min-height:58px;border-radius:6px;border:0;font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center;gap:8px}
+.nbtn{min-height:48px;border-radius:6px;border:0;font-weight:700;font-size:18px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:8px}
 .nbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.nbtn.back{background:transparent;color:#fff;border:2px solid #fff}
+.nbtn.back{background:transparent;color:#fff;border:2px solid #fff;width:44px;padding:0}
 .nbtn.submit{background:var(--gold);color:var(--green-deep);box-shadow:0 2px 0 rgba(0,0,0,.3)}
 .nbtn.submit:active{background:#E6BC00}
 .nbtn[disabled]{opacity:.4;cursor:default}
@@ -189,6 +189,10 @@ select{font:inherit;font-size:17px;padding:9px 10px;border:1px solid #B5C3B9;bor
 .sheet .board{margin:10px 0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(62px + env(safe-area-inset-bottom));pointer-events:none;background:var(--green-deep);color:#fff;border-radius:8px;padding:10px 14px;z-index:60;font-size:16px;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.3);border-left:5px solid var(--gold)}
 .hidden{display:none}
+.ydrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.ydrow label{display:flex;flex-direction:column;line-height:1.2}
+.ydrow input[type=number]{width:104px;text-align:right}
+#distmsg:empty{display:none}
 .status-line{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:16px}
 .status-line.ok{background:#E6F2EB;color:var(--green-deep)}
 .status-line.bad{background:#F6E1DD;color:var(--red)}
@@ -229,6 +233,14 @@ var CLUBS = [
   ['5 Iron',160],['6 Iron',150],['7 Iron',140],['8 Iron',130],['9 Iron',120],
   ['Pitching Wedge',110],['Approach Wedge',100],['Sand Wedge',85]
 ].map(function(c){return {name:c[0],dist:c[1]};});
+
+// Factory distances, and any edits saved on this device (Settings > Club distances).
+var DEFAULT_DIST = {};
+CLUBS.forEach(function(c){ DEFAULT_DIST[c.name]=c.dist; });
+(function(){
+  var o=lsJson('gr.dist',{});
+  CLUBS.forEach(function(c){ var v=Number(o[c.name]); if(v>=20 && v<=400 && Math.round(v)===v) c.dist=v; });
+})();
 
 var HOLES = [
   [345,4,3],[383,4,3],[175,3,2],[469,5,4],[226,3,2],[487,5,4],
@@ -291,6 +303,8 @@ function holeSequence(hole, avail, rng){
     }
   }
   if(tee) push(tee);
+  // The Driver is a tee club only: once the tee shot is hit it is off the table for the rest of the hole.
+  if(used.indexOf('Driver')===-1) used.push('Driver');
 
   // Shot after a Driver: the yardage decides first (closest club that does not go over).
   // Only when BOTH woods fit (220+ left) is it a 50/50 between 5 Wood and 7 Wood,
@@ -673,7 +687,9 @@ function sessionView(sess){
   var recent=shots.slice().reverse(); var list=ui.showAll?recent:recent.slice(0,5);
   var recHtml=list.map(function(x){ return recRow(x); }).join('');
   return '<div class="board">'
-    +'<div class="hole-head"><div class="holeno">'+slot.hole+'</div><div class="hole-meta"><b>Hole '+slot.hole+'</b><div class="sub">Par '+slot.par+', '+slot.yards+' yds</div></div></div>'
+    +'<div class="hole-head"><div class="holeno">'+slot.hole+'</div><div class="hole-meta"><b>Hole '+slot.hole+'</b><div class="sub">Par '+slot.par+', '+slot.yards+' yds</div></div>'
+    +'<div class="hh-nav"><button class="nbtn back" data-act="back" aria-label="Back to previous shot"'+(ui.cursor<=1?' disabled':'')+'>'+BACK_SVG+'</button>'
+    +'<button class="nbtn submit" data-act="submit"'+(p?'':' disabled')+'>Submit</button></div></div>'
     +'<div class="shotline"><div><div class="small" style="opacity:.9">Shot '+slot.shotInHole+' of '+slot.shotsInHole+(isLogged?'<span class="edtag">Editing logged shot</span>':'')+'</div><div class="club">'+esc(slot.club)+'</div></div>'
     +'<div class="togo">to go<b>~'+togo+' yds</b></div></div>'
     +'<div class="prog"><i style="width:'+Math.round(100*logged/total)+'%"></i></div>'
@@ -681,8 +697,6 @@ function sessionView(sess){
     +distSeg(ui.distance)
     +nineBox(p&&p.dir||'',p&&p.flight||'',!!(p&&p.mishit),'outcome')
     +misBtn('mishit',!!(p&&p.mishit),'fat, thin, topped, barely went')
-    +'<div class="navrow"><button class="nbtn back" data-act="back" aria-label="Back to previous shot"'+(ui.cursor<=1?' disabled':'')+'>'+BACK_SVG+'Back</button>'
-    +'<button class="nbtn submit" data-act="submit"'+(p?'':' disabled')+'>Submit</button></div>'
     +'</div>'
     +(shots.length?'<div class="card" style="margin-top:12px"><div class="row-between"><h3>Recent shots</h3><span class="muted small">tap to edit</span></div>'+recHtml
       +(shots.length>5?'<div class="linkrow"><button class="link" data-act="showAll">'+(ui.showAll?'Show last 5':'Show all '+shots.length)+'</button></div>':'')+'</div>':'')
@@ -885,12 +899,51 @@ function drawCharts(){
 }
 
 /* ---- settings ---- */
+function distCard(){
+  var rows=CLUBS.map(function(c,i){
+    return '<div class="ydrow"><label for="cd'+i+'"><b>'+esc(c.name)+'</b><span class="muted small">default '+DEFAULT_DIST[c.name]+' yds</span></label>'
+      +'<input type="number" id="cd'+i+'" inputmode="numeric" min="20" max="400" step="1" value="'+c.dist+'" data-club="'+esc(c.name)+'"></div>';
+  }).join('');
+  var dm=ui.distMsg;
+  return '<div class="card"><h2>Club distances</h2>'
+    +'<p class="muted small" style="margin:0 0 4px">Your average yards for each club. New rounds use these numbers to pick clubs. A round already in progress keeps the plan it started with.</p>'
+    +rows
+    +'<div id="distmsg" class="status-line '+(dm&&!dm.ok?'bad':'ok')+'" role="status">'+(dm?esc(dm.text):'')+'</div>'
+    +'<div class="btns two"><button class="btn alt" data-act="resetDist">Reset to defaults</button><button class="btn" data-act="saveDist">Save distances</button></div>'
+    +'<p class="note">Saved on this device only.</p></div>';
+}
+function showDistMsg(ok,text){
+  ui.distMsg={ok:ok,text:text};
+  var m=document.getElementById('distmsg'); if(m){ m.className='status-line '+(ok?'ok':'bad'); m.textContent=text; }
+}
+function saveDist(){
+  var inputs=document.querySelectorAll('input[data-club]'), vals={};
+  for(var i=0;i<inputs.length;i++){
+    var raw=String(inputs[i].value).trim(), v=Number(raw), nm=inputs[i].dataset.club;
+    if(raw==='' || !isFinite(v) || v<20 || v>400 || Math.round(v)!==v){
+      showDistMsg(false,nm+' needs a whole number from 20 to 400.'); inputs[i].focus(); return;
+    }
+    vals[nm]=v;
+  }
+  var o={};
+  CLUBS.forEach(function(c){ c.dist=vals[c.name]; if(c.dist!==DEFAULT_DIST[c.name]) o[c.name]=c.dist; });
+  lsSet('gr.dist',JSON.stringify(o));
+  showDistMsg(true,'Saved. Your next new round uses these distances.');
+  toast('Distances saved');
+}
+function resetDist(){
+  CLUBS.forEach(function(c){ c.dist=DEFAULT_DIST[c.name]; });
+  lsSet('gr.dist','{}');
+  ui.distMsg={ok:true,text:'Back to the default distances.'};
+  view();
+}
 function settingsView(){
   var url=scriptUrl(), n=Object.keys(store.shots).length, pend=pendingCount();
   var msg='';
   if(ui.syncMsg) msg='<div class="status-line '+(ui.syncMsg.ok?'ok':'bad')+'">'+esc(ui.syncMsg.text)+'</div>';
   var state = !url ? 'Not connected. Shots are saved on this device only.' : (sync.error ? 'Last sync failed: '+sync.error : (pend? pend+' entries waiting to sync.' : 'Everything is synced.'));
-  return '<div class="card"><h2>Google Sheet sync</h2>'
+  return distCard()
+    +'<div class="card"><h2>Google Sheet sync</h2>'
     +'<p class="muted small" style="margin:0 0 6px">Paste the Web app URL from your Apps Script deployment (it ends in /exec). A URL saved here overrides the one in config.js.</p>'
     +'<label class="f" for="surl">Script URL</label><input type="url" id="surl" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(lsGet('gr.url')||url)+'" autocapitalize="off" autocorrect="off" spellcheck="false">'
     +'<div class="btns"><button class="btn" data-act="saveUrl">Save and sync</button><button class="btn alt" data-act="syncNow">Sync now</button></div>'
@@ -950,7 +1003,9 @@ document.addEventListener('click',function(ev){
   var el=ev.target.closest('[data-act]'); if(!el) return;
   var a=el.dataset.act;
   switch(a){
-    case 'tab': ui.tab=el.dataset.tab; ui.syncMsg=null; render(); break;
+    case 'tab': ui.tab=el.dataset.tab; ui.syncMsg=null; ui.distMsg=null; render(); break;
+    case 'saveDist': saveDist(); break;
+    case 'resetDist': resetDist(); break;
     case 'toggleClub':
       var i=ui.setup.clubs.indexOf(el.dataset.club);
       if(i===-1) ui.setup.clubs.push(el.dataset.club); else ui.setup.clubs.splice(i,1);
@@ -1033,7 +1088,7 @@ document.addEventListener('visibilitychange',function(){
 window.addEventListener('online',function(){ queueFlush(300); });
 
 /* ================= boot ================= */
-window.__gr={CLUBS:CLUBS,HOLES:HOLES,holeSequence:holeSequence,buildPlan:buildPlan,store:store,flush:flush,pull:pull,sync:sync};
+window.__gr={DEFAULT_DIST:DEFAULT_DIST,CLUBS:CLUBS,HOLES:HOLES,holeSequence:holeSequence,buildPlan:buildPlan,store:store,flush:flush,pull:pull,sync:sync};
 render();
 if(scriptUrl()){ pull().then(function(){ if(!activeSession()) view(); updatePill(); }); queueFlush(1500); }
 })();
