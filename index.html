@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#006747">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Golf Range</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23006747'/%3E%3Cpath d='M12 6v21' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M12 6l11 4.5L12 15z' fill='%23FFD200'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;800&family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+<script src="config.js"></script>
+<style>
+:root{
+  --green:#006747;          /* Augusta green */
+  --green-deep:#00402C;
+  --green-chart:#008450;
+  --gold:#FFD200;           /* scoreboard yellow */
+  --gold-soft:#FFF1A8;
+  --gold-chart:#C99400;
+  --blue-chart:#2F6FB5;
+  --red:#9B3B2F;
+  --ink:#16251D;
+  --muted:#5B6B62;
+  --line:#D3DCD5;
+  --page:#F1F4F0;
+  --white:#fff;
+  --serif:'Playfair Display',Georgia,'Times New Roman',serif;
+  --sans:'Roboto Condensed','Arial Narrow',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:var(--sans);font-size:17px;line-height:1.35;color:var(--ink);background:var(--page);min-height:100vh;padding-bottom:calc(72px + env(safe-area-inset-bottom));touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3{font-family:var(--serif);margin:0;font-weight:800;line-height:1.15}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px}
+
+/* header */
+.top{background:var(--green);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:4px solid var(--gold)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+.brand h1{font-size:25px;letter-spacing:.2px}
+.brand small{display:block;font-family:var(--sans);font-size:14px;opacity:.85;font-weight:400;margin-top:1px}
+.pill{border:1px solid rgba(255,255,255,.45);background:rgba(0,0,0,.18);color:#fff;border-radius:999px;padding:5px 11px;font-size:14px;display:flex;align-items:center;gap:7px}
+.pill i{width:9px;height:9px;border-radius:50%;background:#9aa;display:inline-block}
+.pill.ok i{background:#5FE08E}.pill.warn i{background:var(--gold)}.pill.bad i{background:#FF8A7A}
+
+/* tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:20}
+.tabs button{flex:1;border:0;background:none;padding:12px 4px 11px;font-size:16px;color:var(--muted);position:relative}
+.tabs button.on{color:var(--green);font-weight:700}
+.tabs button.on::after{content:"";position:absolute;left:22%;right:22%;top:0;height:4px;background:var(--gold);border-radius:0 0 4px 4px}
+
+main{padding:14px 0 24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.card h2{font-size:21px;margin-bottom:8px}
+.card h3{font-size:17px;margin-bottom:6px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+
+/* buttons */
+.btn{border:0;border-radius:8px;padding:13px 16px;font-weight:700;font-size:18px;background:var(--green);color:#fff;width:100%}
+.btn:active{background:var(--green-deep)}
+.btn.alt{background:#fff;color:var(--green);border:2px solid var(--green)}
+.btn.gold{background:var(--gold);color:var(--green-deep)}
+.btn.danger{background:#fff;color:var(--red);border:2px solid var(--red)}
+.btn[disabled]{opacity:.5}
+.btns{display:grid;gap:10px;margin-top:12px}
+.btns.two{grid-template-columns:1fr 1fr}
+
+/* setup */
+label.f{display:block;font-weight:700;margin:12px 0 6px}
+input[type=date],input[type=number],input[type=url],input[type=text]{width:100%;font:inherit;font-size:18px;padding:11px 12px;border:1px solid #B5C3B9;border-radius:8px;background:#fff;color:var(--ink)}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;border:2px solid var(--line);border-radius:8px;background:#fff;text-align:left}
+.chip b{font-weight:700}
+.chip span{color:var(--muted);font-size:15px}
+.chip.on{border-color:var(--green);background:#E6F2EB}
+.chip.on span{color:var(--green)}
+.chip.on b::before{content:"\2713\00a0";color:var(--green)}
+.presets{display:flex;gap:8px;margin-top:8px}
+.presets button{flex:1;padding:9px;border:1px solid #B5C3B9;border-radius:8px;background:#fff;font-size:16px}
+.presets button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.linkrow{display:flex;gap:16px;margin:8px 0 2px}
+.link{background:none;border:0;padding:4px 0;color:var(--green);font-weight:700;text-decoration:underline;font-size:16px}
+
+/* scoreboard / session */
+.board{background:var(--green);color:#fff;border-radius:12px;padding:14px;border:3px solid var(--green-deep);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
+.hole-head{display:flex;gap:12px;align-items:center}
+.holeno{flex:none;width:62px;height:62px;border-radius:6px;background:#fff;color:var(--green);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-weight:800;font-size:36px}
+.hole-meta{font-size:18px;line-height:1.2}
+.hole-meta b{font-family:var(--serif);font-size:20px}
+.hole-meta .sub{opacity:.85;font-size:15px}
+.shotline{margin-top:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.club{font-family:var(--serif);font-weight:800;font-size:36px;line-height:1.05;color:var(--gold)}
+.togo{font-size:16px;text-align:right;opacity:.95}
+.togo b{font-size:22px;display:block;color:#fff}
+.prog{margin-top:12px;height:8px;border-radius:8px;background:rgba(0,0,0,.28);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--gold)}
+.progtxt{display:flex;justify-content:space-between;font-size:14px;margin-top:5px;opacity:.9}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:14px 0 10px;border:2px solid #fff;border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;color:#fff;padding:10px 4px;font-size:17px;font-weight:700}
+.seg button+button{border-left:2px solid #fff}
+.seg button.on{background:var(--gold);color:var(--green-deep)}
+
+.nine{display:grid;grid-template-columns:62px repeat(3,1fr);gap:7px;align-items:stretch}
+.colh{text-align:center;font-size:15px;padding:2px 0 0;opacity:.95}
+.rowh{display:flex;align-items:center;font-size:15px;opacity:.95}
+.tile{min-height:66px;border:0;border-radius:6px;background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.28);position:relative}
+.tile.good{background:var(--gold-soft)}
+.tile:active{background:var(--gold);transform:translateY(1px);box-shadow:none}
+.tile.sel{background:var(--gold);outline:3px solid #fff;outline-offset:1px}
+.tile.sel::after{content:"\2713";color:var(--green-deep);font-weight:800;font-size:26px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.mishit{display:block;width:100%;margin-top:9px;min-height:56px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:700;font-size:20px;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.mishit:active{background:#7a2c22}
+.mishit.sel{outline:3px solid #fff;outline-offset:1px}
+.mishit .m-sub{display:block;font-size:13px;font-weight:400;opacity:.9}
+
+/* lists */
+.rec{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--line);padding:10px 4px}
+.rec:last-child{border-bottom:0}
+.rec b{font-weight:700}
+.rec .r2{grid-column:1/-1;color:var(--muted);font-size:15px}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:14px;background:#E6F2EB;color:var(--green);font-weight:700}
+.tag.bad{background:#F6E1DD;color:var(--red)}
+.tag.neutral{background:#EEF0EE;color:var(--muted)}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 8px;text-align:center}
+.kpi b{display:block;font-family:var(--serif);font-size:26px;color:var(--green)}
+.kpi span{font-size:14px;color:var(--muted)}
+.kpi.bad b{color:var(--red)}
+.kpis.three{grid-template-columns:repeat(3,1fr)}
+
+/* tables */
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.lb{border-collapse:collapse;width:100%;font-size:15px;min-width:440px}
+table.lb th{background:var(--green);color:#fff;font-weight:700;text-align:right;padding:8px 6px;white-space:nowrap}
+table.lb th:first-child,table.lb td:first-child{text-align:left;position:sticky;left:0}
+table.lb th:first-child{background:var(--green)}
+table.lb td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);background:#fff}
+table.lb tr:nth-child(even) td{background:#F6F9F6}
+table.lb td:first-child{font-weight:700;font-family:var(--serif)}
+table.lb td.hi{color:var(--green);font-weight:700}
+table.lb td.lo{color:var(--red);font-weight:700}
+.chart{position:relative;width:100%}
+.note{font-size:14px;color:var(--muted);margin-top:8px}
+select{font:inherit;font-size:17px;padding:9px 10px;border:1px solid #B5C3B9;border-radius:8px;background:#fff}
+
+/* history */
+.sess{padding:0;overflow:hidden}
+.sess>button{width:100%;text-align:left;border:0;background:#fff;padding:13px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.sess .s-date{font-family:var(--serif);font-weight:800;font-size:19px}
+.sess .s-meta{font-size:15px;color:var(--muted)}
+.sess .s-stats{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.sess .detail{border-top:1px solid var(--line);padding:6px 14px 12px;background:#FAFCFA}
+.hh{margin-top:10px;font-weight:700;font-family:var(--serif)}
+.hh span{font-family:var(--sans);font-weight:400;color:var(--muted);font-size:15px}
+.shotchip{display:inline-flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 9px;margin:5px 6px 0 0;text-align:left;font-size:15px;line-height:1.2}
+.shotchip b{font-weight:700}
+.shotchip.good{border-color:var(--green);background:#E6F2EB}
+.shotchip.bad{border-color:#D9A9A1;background:#FBF1EF}
+
+/* modal + toast */
+.scrim{position:fixed;inset:0;background:rgba(0,30,20,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet .board{margin:10px 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));background:var(--green-deep);color:#fff;border-radius:8px;padding:10px 14px;z-index:60;font-size:16px;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.3);border-left:5px solid var(--gold)}
+.hidden{display:none}
+.status-line{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:16px}
+.status-line.ok{background:#E6F2EB;color:var(--green-deep)}
+.status-line.bad{background:#F6E1DD;color:var(--red)}
+.empty{text-align:center;padding:26px 10px;color:var(--muted)}
+@media (min-width:700px){body{font-size:18px}.tile{min-height:76px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#00402C"/><path d="M12 5v22" stroke="#fff" stroke-width="2"/><path d="M12 5l12 5-12 5z" fill="#FFD200"/><ellipse cx="12" cy="27" rx="6" ry="1.6" fill="#fff" opacity=".55"/></svg>
+    <h1>Golf Range<small>Practice round</small></h1>
+  </div>
+  <button class="pill" id="pill" data-act="tab" data-tab="settings" aria-label="Sync status"><i></i><span id="pilltxt">Local only</span></button>
+</div></header>
+
+<main class="wrap" id="view"></main>
+
+<nav class="tabs" aria-label="Sections">
+  <button data-act="tab" data-tab="play" class="on">Play</button>
+  <button data-act="tab" data-tab="history">History</button>
+  <button data-act="tab" data-tab="stats">Stats</button>
+  <button data-act="tab" data-tab="settings">Settings</button>
+</nav>
+<div id="modal" class="hidden"></div>
+<div id="toast" class="toast hidden" role="status"></div>
+<noscript><p style="padding:20px">Golf Range needs JavaScript turned on.</p></noscript>
+
+<script>
+(function(){
+'use strict';
+
+/* ================= bag, course, outcomes ================= */
+var CLUBS = [
+  ['Driver',240],['5 Wood',220],['7 Wood',200],['Rescue',180],['4 Iron',170],
+  ['5 Iron',160],['6 Iron',150],['7 Iron',140],['8 Iron',130],['9 Iron',120],
+  ['Pitching Wedge',110],['Approach Wedge',100],['Sand Wedge',85]
+].map(function(c){return {name:c[0],dist:c[1]};});
+
+var HOLES = [
+  [345,4,3],[383,4,3],[175,3,2],[469,5,4],[226,3,2],[487,5,4],
+  [311,4,3],[195,3,2],[486,5,4],[339,4,3],[593,5,4],[197,3,2],
+  [523,5,4],[353,4,3],[360,4,3],[550,5,4],[140,3,2],[350,4,3]
+].map(function(h,i){return {hole:i+1,yards:h[0],par:h[1],clubs:h[2]};});
+
+var FLIGHTS = ['High','Middle','Low'];
+var DIRS = ['Slice','Straight','Hook'];
+var DISTS = ['Short','On target','Long'];
+
+/* ================= sequencing rules ================= */
+function clubByName(n){ for(var i=0;i<CLUBS.length;i++) if(CLUBS[i].name===n) return CLUBS[i]; return null; }
+
+// Closest club that does not go past the remaining distance (never over).
+// If every club is longer than what is left, use the shortest one (Sand Wedge).
+function closestUnder(remaining, avail, used){
+  var eligible = avail.filter(function(c){return used.indexOf(c.name)===-1;});
+  if(!eligible.length) return null;
+  var under = eligible.filter(function(c){return c.dist<=remaining;});
+  if(!under.length){
+    return eligible.reduce(function(a,c){return c.dist<a.dist?c:a;});
+  }
+  return under.reduce(function(a,c){return c.dist>a.dist?c:a;});
+}
+
+// Missing club: next shortest available.
+function substitute(name, avail, used){
+  var pref = clubByName(name); if(!pref) return null;
+  var eligible = avail.filter(function(c){return used.indexOf(c.name)===-1;});
+  for(var i=0;i<eligible.length;i++) if(eligible[i].name===name) return eligible[i];
+  var shorter = eligible.filter(function(c){return c.dist<pref.dist;}).sort(function(a,b){return b.dist-a.dist;});
+  return shorter[0] || eligible[eligible.length-1] || null;
+}
+
+function find(avail,name){ for(var i=0;i<avail.length;i++) if(avail[i].name===name) return avail[i]; return null; }
+
+// Returns [{club, remaining}] where remaining = estimated yards to go BEFORE the shot.
+function holeSequence(hole, avail, rng){
+  rng = rng || Math.random;
+  var seq=[], used=[], remaining=hole.yards, count=0;
+  var driver=find(avail,'Driver'), w5=find(avail,'5 Wood'), w7=find(avail,'7 Wood');
+
+  function push(club){
+    seq.push({club:club.name, remaining:Math.max(0,remaining)});
+    used.push(club.name); remaining-=club.dist; count++;
+  }
+
+  var tee=null;
+  if(hole.par===3){
+    tee=closestUnder(remaining,avail,used);
+  } else {
+    if(rng()<0.75 && driver){ tee=driver; }
+    else {
+      tee = rng()<0.5 ? (w5||substitute('5 Wood',avail,used)) : (w7||substitute('7 Wood',avail,used));
+      if(!tee) tee=closestUnder(remaining,avail,used);
+    }
+  }
+  if(tee) push(tee);
+
+  // Shot after a Driver: 50/50 between 5 Wood and 7 Wood.
+  if(tee && tee.name==='Driver' && count<hole.clubs && remaining>0){
+    var s2=null, f5=w5&&used.indexOf('5 Wood')===-1?w5:null, f7=w7&&used.indexOf('7 Wood')===-1?w7:null;
+    s2 = rng()<0.5 ? (f5||f7) : (f7||f5);
+    if(!s2) s2=closestUnder(remaining,avail,used);
+    if(s2) push(s2);
+  }
+
+  while(count<hole.clubs && remaining>0){
+    var nx=closestUnder(remaining,avail,used);
+    if(!nx || used.indexOf(nx.name)!==-1) break;
+    push(nx);
+  }
+  return seq;
+}
+
+// Flat list of shot slots; holes cycle until balls run out, last hole trimmed.
+function buildPlan(balls, clubNames, rng){
+  var avail = CLUBS.filter(function(c){return clubNames.indexOf(c.name)!==-1;});
+  var plan=[], n=0, hi=0, empties=0;
+  while(n<balls && empties<40){
+    var hole=HOLES[hi%HOLES.length]; hi++;
+    var seq=holeSequence(hole,avail,rng);
+    if(!seq.length){ empties++; continue; }
+    if(n+seq.length>balls) seq=seq.slice(0,balls-n);
+    for(var i=0;i<seq.length;i++){
+      n++;
+      plan.push({n:n,hole:hole.hole,par:hole.par,yards:hole.yards,shotInHole:i+1,shotsInHole:seq.length,club:seq[i].club,remaining:seq[i].remaining});
+    }
+  }
+  return plan;
+}
+function planToJson(plan){
+  return JSON.stringify(plan.map(function(s){return [s.n,s.hole,s.par,s.yards,s.shotInHole,s.shotsInHole,s.club,s.remaining];}));
+}
+function planFromJson(js){
+  try{ return JSON.parse(js).map(function(a){return {n:a[0],hole:a[1],par:a[2],yards:a[3],shotInHole:a[4],shotsInHole:a[5],club:a[6],remaining:a[7]};}); }
+  catch(e){ return []; }
+}
+
+/* ================= storage ================= */
+function lsGet(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
+function lsSet(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
+function lsJson(k,d){ try{var v=JSON.parse(lsGet(k)); return v==null?d:v;}catch(e){return d;} }
+
+var store = {
+  shots: lsJson('gr.shots',{}),
+  sessions: lsJson('gr.sessions',{}),
+  dirtyShots: lsJson('gr.dirtyShots',{}),
+  dirtySessions: lsJson('gr.dirtySessions',{}),
+  active: lsGet('gr.active')||''
+};
+var version = Date.now();
+function persist(){
+  lsSet('gr.shots',JSON.stringify(store.shots));
+  lsSet('gr.sessions',JSON.stringify(store.sessions));
+  lsSet('gr.dirtyShots',JSON.stringify(store.dirtyShots));
+  lsSet('gr.dirtySessions',JSON.stringify(store.dirtySessions));
+  lsSet('gr.active',store.active||'');
+}
+function markShot(id){ store.dirtyShots[id]=++version; }
+function markSession(id){ store.dirtySessions[id]=++version; }
+
+/* ================= helpers ================= */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function pad(n){ return n<10?'0'+n:''+n; }
+function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function fmtDay(s){
+  var p=String(s).split('-'); if(p.length<3) return s;
+  return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+}
+function fmtShort(s){
+  var p=String(s).split('-'); if(p.length<3) return s;
+  return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+}
+function newId(){
+  var d=new Date(), r=Math.random().toString(36).slice(2,6);
+  return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+'-'+r;
+}
+function pct(a,b){ return b? Math.round(100*a/b)+'%' : '-'; }
+function sessionShots(id){
+  var out=[]; for(var k in store.shots){ var s=store.shots[k]; if(s.sessionId===id) out.push(s); }
+  return out.sort(function(a,b){return a.n-b.n;});
+}
+function outcomeText(s){ return s.mishit==='Y' ? 'Mis-hit' : s.flight+' '+String(s.direction).toLowerCase(); }
+function isGood(s){ return s.direction==='Straight' && s.mishit!=='Y'; }
+function sortedSessions(){
+  return Object.keys(store.sessions).map(function(k){return store.sessions[k];})
+    .sort(function(a,b){ return (b.date+b.ts).localeCompare(a.date+a.ts); });
+}
+
+/* ================= state ================= */
+var setupSaved = lsJson('gr.setup',{});
+var ui = {
+  tab:'play',
+  setup:{
+    date: todayStr(),
+    clubs: setupSaved.clubs || CLUBS.map(function(c){return c.name;}),
+    balls: setupSaved.balls || 50
+  },
+  distance:'On target', distTouched:false,
+  summaryId:'', showAll:false, open:{}, range:'all',
+  edit:null, lastBusy:0, syncMsg:null
+};
+var charts=[];
+
+/* ================= sync ================= */
+var sync = {state:'idle', error:'', flushing:false, timer:null, lastPull:0};
+function scriptUrl(){ return (lsGet('gr.url') || (window.GOLF_CONFIG&&window.GOLF_CONFIG.scriptUrl) || '').trim(); }
+function pendingCount(){ return Object.keys(store.dirtyShots).length + Object.keys(store.dirtySessions).length; }
+
+function updatePill(){
+  var pill=document.getElementById('pill'), txt=document.getElementById('pilltxt'); if(!pill) return;
+  var cls='', t='';
+  if(!scriptUrl()){ t='Local only'; }
+  else if(sync.flushing){ t='Syncing'; cls='warn'; }
+  else if(sync.error){ t='Sync error'; cls='bad'; }
+  else if(pendingCount()>0){ t=pendingCount()+' pending'; cls='warn'; }
+  else { t='Synced'; cls='ok'; }
+  pill.className='pill '+cls; txt.textContent=t;
+}
+
+function readResponse(res){
+  return res.text().then(function(t){
+    var j; try{ j=JSON.parse(t); }catch(e){
+      throw new Error('Unexpected reply from the script. Check that the deployment is set to "Anyone" and the URL ends in /exec.');
+    }
+    if(!j.ok) throw new Error(j.error||'The script returned an error.');
+    return j;
+  });
+}
+
+function queueFlush(delay){
+  clearTimeout(sync.timer);
+  sync.timer=setTimeout(flush, delay==null?900:delay);
+  updatePill();
+}
+
+function flush(){
+  var url=scriptUrl();
+  if(!url){ updatePill(); return Promise.resolve({ok:false,none:true}); }
+  if(sync.flushing) return Promise.resolve({ok:false,busy:true});
+  var sIds=Object.keys(store.dirtySessions), hIds=Object.keys(store.dirtyShots);
+  if(!sIds.length && !hIds.length){ sync.error=''; updatePill(); return Promise.resolve({ok:true,sent:0}); }
+  var sentS={}, sentH={};
+  var sessions=sIds.map(function(id){ sentS[id]=store.dirtySessions[id]; var s=store.sessions[id]; return {id:s.id,date:s.date,ts:s.ts,balls:s.balls,clubs:s.clubs.join(', '),planJson:s.planJson,status:s.status,updated:s.updated||''}; });
+  var shots=hIds.map(function(id){ sentH[id]=store.dirtyShots[id]; return store.shots[id]; });
+  sync.flushing=true; updatePill();
+  return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'upsert',sessions:sessions,shots:shots}),redirect:'follow'})
+    .then(readResponse)
+    .then(function(){
+      sIds.forEach(function(id){ if(store.dirtySessions[id]===sentS[id]) delete store.dirtySessions[id]; });
+      hIds.forEach(function(id){ if(store.dirtyShots[id]===sentH[id]) delete store.dirtyShots[id]; });
+      sync.error=''; persist();
+      return {ok:true,sent:sessions.length+shots.length};
+    })
+    .catch(function(e){
+      sync.error=(e&&e.message)||'Could not reach the script.';
+      clearTimeout(sync.timer); sync.timer=setTimeout(flush,15000);
+      return {ok:false,error:sync.error};
+    })
+    .then(function(r){
+      sync.flushing=false; updatePill();
+      if(r.ok && pendingCount()>0) return flush();
+      return r;
+    });
+}
+
+function normShot(r){
+  var o={}; ['id','sessionId','date','ts','club','direction','flight','mishit','distance','good'].forEach(function(k){o[k]=r[k]==null?'':String(r[k]);});
+  ['n','hole','par','yards','shotInHole','shotsInHole','remaining'].forEach(function(k){o[k]=Number(r[k])||0;});
+  return o;
+}
+function pull(){
+  var url=scriptUrl(); if(!url) return Promise.resolve({ok:false,none:true});
+  return fetch(url+(url.indexOf('?')>-1?'&':'?')+'action=all&_='+Date.now(),{redirect:'follow'})
+    .then(readResponse)
+    .then(function(j){
+      var count=0;
+      (j.shots||[]).forEach(function(r){ if(!store.dirtyShots[r.id]){ store.shots[r.id]=normShot(r); count++; } });
+      (j.sessions||[]).forEach(function(r){
+        if(store.dirtySessions[r.id]) return;
+        var plan=planFromJson(r.planJson);
+        store.sessions[r.id]={id:String(r.id),date:String(r.date),ts:String(r.ts),balls:Number(r.balls)||plan.length,
+          clubs:String(r.clubs||'').split(',').map(function(s){return s.trim();}).filter(Boolean),
+          planJson:String(r.planJson||''),plan:plan,status:String(r.status||'done'),updated:String(r.updated||'')};
+        count++;
+      });
+      persist(); sync.error=''; sync.lastPull=Date.now(); updatePill();
+      return {ok:true,count:count};
+    })
+    .catch(function(e){ sync.error=(e&&e.message)||'Could not reach the script.'; updatePill(); return {ok:false,error:sync.error}; });
+}
+
+/* ================= session actions ================= */
+function activeSession(){ return store.active && store.sessions[store.active] ? store.sessions[store.active] : null; }
+function nextSlot(sess){
+  var done={}; sessionShots(sess.id).forEach(function(s){done[s.n]=true;});
+  for(var i=0;i<sess.plan.length;i++) if(!done[sess.plan[i].n]) return sess.plan[i];
+  return null;
+}
+
+function startSession(){
+  var s=ui.setup;
+  var balls=Math.floor(Number(s.balls));
+  if(!s.clubs.length){ toast('Pick at least one club.'); return; }
+  if(!(balls>=1 && balls<=500)){ toast('Enter a ball count from 1 to 500.'); return; }
+  var plan=buildPlan(balls,s.clubs);
+  var sess={id:newId(),date:s.date||todayStr(),ts:new Date().toISOString(),balls:plan.length,clubs:s.clubs.slice(),plan:plan,planJson:planToJson(plan),status:'active',updated:new Date().toISOString()};
+  store.sessions[sess.id]=sess; store.active=sess.id; ui.summaryId=''; ui.distance='On target'; ui.distTouched=false; ui.showAll=false;
+  lsSet('gr.setup',JSON.stringify({clubs:s.clubs,balls:balls}));
+  persist(); render();
+}
+
+function logShot(outcome){
+  var now=Date.now(); if(now-ui.lastBusy<300) return; ui.lastBusy=now;
+  var sess=activeSession(); if(!sess) return;
+  var slot=nextSlot(sess); if(!slot) return;
+  var mis=!!outcome.mishit;
+  var dist=ui.distance;
+  if(mis && !ui.distTouched) dist='Short';
+  var shot={id:sess.id+'|'+slot.n,sessionId:sess.id,date:sess.date,ts:new Date().toISOString(),n:slot.n,hole:slot.hole,par:slot.par,yards:slot.yards,
+    shotInHole:slot.shotInHole,shotsInHole:slot.shotsInHole,club:slot.club,
+    direction:mis?'':outcome.dir,flight:mis?'':outcome.flight,mishit:mis?'Y':'N',distance:dist,good:(!mis&&outcome.dir==='Straight')?'Y':'N',remaining:slot.remaining};
+  store.shots[shot.id]=shot; markShot(shot.id);
+  var finished = !nextSlot(sess);
+  sess.updated=new Date().toISOString();
+  if(finished){ sess.status='done'; store.active=''; ui.summaryId=sess.id; }
+  markSession(sess.id);
+  persist(); queueFlush();
+  ui.distance='On target'; ui.distTouched=false;
+  if(navigator.vibrate){ try{navigator.vibrate(15);}catch(e){} }
+  toast('Logged: '+shot.club+', '+outcomeText(shot)+', '+shot.distance);
+  render();
+}
+
+function endSession(){
+  var sess=activeSession(); if(!sess) return;
+  var shots=sessionShots(sess.id);
+  if(!shots.length){
+    delete store.sessions[sess.id]; delete store.dirtySessions[sess.id];
+    store.active=''; persist(); closeModal(); render(); return;
+  }
+  sess.status='done'; sess.updated=new Date().toISOString();
+  store.active=''; ui.summaryId=sess.id; markSession(sess.id);
+  persist(); queueFlush(); closeModal(); render();
+}
+
+function saveEdit(){
+  var e=ui.edit; if(!e) return;
+  var s=store.shots[e.id]; if(!s) return;
+  if(e.mishit){ s.mishit='Y'; s.direction=''; s.flight=''; s.good='N'; }
+  else { s.mishit='N'; s.direction=e.dir; s.flight=e.flight; s.good=e.dir==='Straight'?'Y':'N'; }
+  s.distance=e.distance;
+  markShot(s.id); persist(); queueFlush();
+  ui.edit=null; closeModal(); toast('Shot updated.'); render();
+}
+
+/* ================= views ================= */
+function view(){
+  var v=document.getElementById('view');
+  destroyCharts();
+  if(ui.tab==='play') v.innerHTML=playView();
+  else if(ui.tab==='history') v.innerHTML=historyView();
+  else if(ui.tab==='stats') { v.innerHTML=statsView(); drawCharts(); }
+  else v.innerHTML=settingsView();
+}
+function render(){
+  view();
+  var btns=document.querySelectorAll('.tabs button');
+  for(var i=0;i<btns.length;i++) btns[i].classList.toggle('on',btns[i].dataset.tab===ui.tab);
+  updatePill();
+  window.scrollTo(0,0);
+}
+
+/* ---- play ---- */
+function playView(){
+  var sess=activeSession();
+  if(sess) return sessionView(sess);
+  if(ui.summaryId && store.sessions[ui.summaryId]) return summaryView(store.sessions[ui.summaryId]);
+  return setupView();
+}
+
+function setupView(){
+  var s=ui.setup;
+  var chips=CLUBS.map(function(c){
+    var on=s.clubs.indexOf(c.name)!==-1;
+    return '<button class="chip'+(on?' on':'')+'" data-act="toggleClub" data-club="'+esc(c.name)+'" aria-pressed="'+on+'"><b>'+esc(c.name)+'</b><span>'+c.dist+'</span></button>';
+  }).join('');
+  var presets=[25,50,75,100].map(function(n){return '<button data-act="balls" data-n="'+n+'" class="'+(Number(s.balls)===n?'on':'')+'">'+n+'</button>';}).join('');
+  return '<div class="card"><h2>Set up today\'s round</h2>'
+    +'<p class="muted small" style="margin:0 0 4px">Pick the clubs you brought and how many balls you have. Nothing is logged until you start.</p>'
+    +'<label class="f" for="sdate">Date</label><input type="date" id="sdate" value="'+esc(s.date)+'">'
+    +'<label class="f">Clubs today <span class="muted" style="font-weight:400">(avg yards)</span></label>'
+    +'<div class="chips">'+chips+'</div>'
+    +'<div class="linkrow"><button class="link" data-act="allClubs">Select all</button><button class="link" data-act="noClubs">Clear</button></div>'
+    +'<label class="f" for="sballs">Balls</label><input type="number" id="sballs" inputmode="numeric" min="1" max="500" value="'+esc(s.balls)+'">'
+    +'<div class="presets">'+presets+'</div>'
+    +'<div class="btns"><button class="btn" data-act="start">Start round</button></div></div>';
+}
+
+function distSeg(cur){
+  return '<div class="seg" role="group" aria-label="Distance">'+DISTS.map(function(d){
+    return '<button data-act="dist" data-v="'+d+'" class="'+(cur===d?'on':'')+'" aria-pressed="'+(cur===d)+'">'+d+'</button>';
+  }).join('')+'</div>';
+}
+function nineBox(selDir,selFlight,selMis,act){
+  var h='<div class="nine" role="group" aria-label="Shot result"><div></div>'+DIRS.map(function(d){return '<div class="colh">'+d+'</div>';}).join('');
+  FLIGHTS.forEach(function(f){
+    h+='<div class="rowh">'+f+'</div>';
+    DIRS.forEach(function(d){
+      var sel=(!selMis && selDir===d && selFlight===f);
+      h+='<button class="tile'+(d==='Straight'?' good':'')+(sel?' sel':'')+'" data-act="'+act+'" data-flight="'+f+'" data-dir="'+d+'" aria-label="'+f+' '+d+'"></button>';
+    });
+  });
+  return h+'</div>';
+}
+
+function sessionView(sess){
+  var slot=nextSlot(sess); if(!slot) return setupView();
+  var shots=sessionShots(sess.id), logged=shots.length, total=sess.plan.length;
+  var togo = slot.shotInHole===1 ? slot.yards : slot.remaining;
+  var recent=shots.slice().reverse(); var list=ui.showAll?recent:recent.slice(0,5);
+  var recHtml=list.map(function(s){ return recRow(s); }).join('');
+  return '<div class="board">'
+    +'<div class="hole-head"><div class="holeno">'+slot.hole+'</div><div class="hole-meta"><b>Hole '+slot.hole+'</b><div class="sub">Par '+slot.par+', '+slot.yards+' yds</div></div></div>'
+    +'<div class="shotline"><div><div class="small" style="opacity:.85">Shot '+slot.shotInHole+' of '+slot.shotsInHole+'</div><div class="club">'+esc(slot.club)+'</div></div>'
+    +'<div class="togo">to go<b>~'+togo+' yds</b></div></div>'
+    +'<div class="prog"><i style="width:'+Math.round(100*logged/total)+'%"></i></div>'
+    +'<div class="progtxt"><span>Ball '+(logged+1)+' of '+total+'</span><span>'+logged+' logged</span></div>'
+    +distSeg(ui.distance)
+    +nineBox('','',false,'outcome')
+    +'<button class="mishit" data-act="mishit">Mis-hit<span class="m-sub">fat, thin, topped, barely went</span></button>'
+    +'</div>'
+    +(shots.length?'<div class="card" style="margin-top:12px"><div class="row-between"><h3>Recent shots</h3><span class="muted small">tap to edit</span></div>'+recHtml
+      +(shots.length>5?'<div class="linkrow"><button class="link" data-act="showAll">'+(ui.showAll?'Show last 5':'Show all '+shots.length)+'</button></div>':'')+'</div>':'')
+    +'<div class="btns"><button class="btn danger" data-act="askEnd">End round</button></div>';
+}
+
+function recRow(s){
+  var cls=s.mishit==='Y'?'bad':(isGood(s)?'':'neutral');
+  return '<button class="rec" data-act="editShot" data-id="'+esc(s.id)+'"><span><b>'+esc(s.club)+'</b> <span class="tag '+cls+'">'+esc(outcomeText(s))+'</span></span><span class="muted small">'+esc(s.distance)+'</span>'
+    +'<span class="r2">Hole '+s.hole+', shot '+s.shotInHole+' of '+s.shotsInHole+'</span></button>';
+}
+
+function sessStats(shots){
+  var n=shots.length, good=0, mis=0;
+  shots.forEach(function(s){ if(isGood(s)) good++; if(s.mishit==='Y') mis++; });
+  return {n:n,good:good,mis:mis};
+}
+
+function summaryView(sess){
+  var shots=sessionShots(sess.id), st=sessStats(shots);
+  var by={}; shots.forEach(function(s){ var b=by[s.club]||(by[s.club]={n:0,g:0,m:0}); b.n++; if(isGood(s)) b.g++; if(s.mishit==='Y') b.m++; });
+  var best=null, worst=null;
+  Object.keys(by).forEach(function(k){
+    var b=by[k]; if(b.n<3) return;
+    if(!best || b.g/b.n>by[best].g/by[best].n) best=k;
+    if(!worst || b.m/b.n>by[worst].m/by[worst].n) worst=k;
+  });
+  return '<div class="card"><h2>Round complete</h2><p class="muted" style="margin:0 0 10px">'+esc(fmtDay(sess.date))+'</p>'
+    +'<div class="kpis three"><div class="kpi"><b>'+st.n+'</b><span>Balls</span></div><div class="kpi"><b>'+pct(st.good,st.n)+'</b><span>Straight</span></div><div class="kpi bad"><b>'+pct(st.mis,st.n)+'</b><span>Mis-hit</span></div></div>'
+    +(best?'<p style="margin:6px 0"><b>Straightest club:</b> '+esc(best)+' ('+pct(by[best].g,by[best].n)+' of '+by[best].n+')</p>':'')
+    +(worst && by[worst].m>0?'<p style="margin:6px 0"><b>Most mis-hits:</b> '+esc(worst)+' ('+pct(by[worst].m,by[worst].n)+' of '+by[worst].n+')</p>':'')
+    +'<div class="btns"><button class="btn" data-act="newRound">New round</button><button class="btn alt" data-act="tab" data-tab="stats">See stats</button></div></div>';
+}
+
+/* ---- history ---- */
+function historyView(){
+  var list=sortedSessions().filter(function(s){return sessionShots(s.id).length>0;});
+  if(!list.length) return '<div class="card empty"><h2>No rounds yet</h2><p>Start a round on the Play tab. Finished and in-progress rounds show up here.</p></div>';
+  return list.map(function(s){
+    var shots=sessionShots(s.id), st=sessStats(shots), open=!!ui.open[s.id];
+    var h='<div class="card sess"><button data-act="histToggle" data-id="'+esc(s.id)+'" aria-expanded="'+open+'"><div><div class="s-date">'+esc(fmtDay(s.date))+'</div><div class="s-meta">'+st.n+' of '+s.plan.length+' balls'+(s.status==='active'?', in progress':'')+'</div></div>'
+      +'<div class="s-stats"><span class="tag">'+pct(st.good,st.n)+' straight</span><span class="tag bad">'+pct(st.mis,st.n)+' mis-hit</span></div></button>';
+    if(open){
+      var byHole=[], last=null;
+      shots.forEach(function(x){ var key=x.n-x.shotInHole; if(!last||last.key!==key){ last={key:key,hole:x.hole,par:x.par,yards:x.yards,shots:[]}; byHole.push(last);} last.shots.push(x); });
+      h+='<div class="detail">'+byHole.map(function(g){
+        return '<div class="hh">Hole '+g.hole+' <span>Par '+g.par+', '+g.yards+' yds</span></div>'+g.shots.map(function(x){
+          var cls=x.mishit==='Y'?'bad':(isGood(x)?'good':'');
+          return '<button class="shotchip '+cls+'" data-act="editShot" data-id="'+esc(x.id)+'"><b>'+esc(x.club)+'</b><span>'+esc(outcomeText(x))+', '+esc(x.distance)+'</span></button>';
+        }).join('');
+      }).join('')+'</div>';
+    }
+    return h+'</div>';
+  }).join('');
+}
+
+/* ---- stats ---- */
+function statsShots(){
+  var sess=sortedSessions().filter(function(s){return sessionShots(s.id).length>0;});
+  if(ui.range==='last5') sess=sess.slice(0,5);
+  else if(ui.range==='last30'){
+    var cut=new Date(); cut.setDate(cut.getDate()-30);
+    var cs=cut.getFullYear()+'-'+pad(cut.getMonth()+1)+'-'+pad(cut.getDate());
+    sess=sess.filter(function(s){return s.date>=cs;});
+  }
+  var ids={}; sess.forEach(function(s){ids[s.id]=true;});
+  var shots=[]; for(var k in store.shots){ if(ids[store.shots[k].sessionId]) shots.push(store.shots[k]); }
+  return {sessions:sess,shots:shots};
+}
+function aggClubs(shots){
+  var m={};
+  CLUBS.forEach(function(c){ m[c.name]={club:c.name,n:0,straight:0,slice:0,hook:0,mis:0,solid:0,short:0,long:0,high:0,mid:0,low:0,flightN:0}; });
+  shots.forEach(function(s){
+    var a=m[s.club]; if(!a) return; a.n++;
+    if(s.mishit==='Y'){ a.mis++; return; }
+    a.solid++;
+    if(s.direction==='Straight') a.straight++; else if(s.direction==='Slice') a.slice++; else if(s.direction==='Hook') a.hook++;
+    if(s.distance==='Short') a.short++; else if(s.distance==='Long') a.long++;
+    if(s.flight==='High') a.high++; else if(s.flight==='Middle') a.mid++; else if(s.flight==='Low') a.low++;
+    a.flightN++;
+  });
+  return CLUBS.map(function(c){return m[c.name];}).filter(function(a){return a.n>0;});
+}
+function statsView(){
+  var d=statsShots();
+  var sel='<div class="row-between" style="margin-bottom:12px"><h2 style="font-size:23px">Stats</h2><select id="range" aria-label="Range"><option value="all"'+(ui.range==='all'?' selected':'')+'>All rounds</option><option value="last5"'+(ui.range==='last5'?' selected':'')+'>Last 5 rounds</option><option value="last30"'+(ui.range==='last30'?' selected':'')+'>Last 30 days</option></select></div>';
+  if(!d.shots.length) return sel+'<div class="card empty"><p>No shots in this range yet. Log a round on the Play tab and your numbers show up here.</p></div>';
+  var st=sessStats(d.shots), agg=aggClubs(d.shots);
+  var kp='<div class="kpis"><div class="kpi"><b>'+st.n+'</b><span>Shots</span></div><div class="kpi"><b>'+pct(st.good,st.n)+'</b><span>Straight</span></div><div class="kpi bad"><b>'+pct(st.mis,st.n)+'</b><span>Mis-hit</span></div><div class="kpi"><b>'+d.sessions.length+'</b><span>Rounds</span></div></div>';
+  var bestS=-1, worstM=-1;
+  agg.forEach(function(a,i){ if(a.n>=5){ if(bestS<0||a.straight/a.n>agg[bestS].straight/agg[bestS].n) bestS=i; if(worstM<0||a.mis/a.n>agg[worstM].mis/agg[worstM].n) worstM=i; } });
+  var rows=agg.map(function(a,i){
+    return '<tr><td>'+esc(a.club)+'</td><td>'+a.n+'</td><td class="'+(i===bestS?'hi':'')+'">'+pct(a.straight,a.n)+'</td><td class="'+(i===worstM?'lo':'')+'">'+pct(a.mis,a.n)+'</td><td>'+pct(a.slice,a.n)+'</td><td>'+pct(a.hook,a.n)+'</td><td>'+pct(a.short,a.solid)+'</td><td>'+pct(a.long,a.solid)+'</td></tr>';
+  }).join('');
+  var table='<div class="card"><h2>Club leaderboard</h2><div class="scroll"><table class="lb"><thead><tr><th>Club</th><th>Shots</th><th>Straight</th><th>Mis-hit</th><th>Slice</th><th>Hook</th><th>Short</th><th>Long</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +'<p class="note">Straight, slice, hook and mis-hit add to 100% of a club\'s shots. Short and long count solid shots only. Green and red mark the best straight and worst mis-hit rate (5+ shots).</p></div>';
+  var h=agg.length*30+70;
+  function box(title,sub,id,hgt){ return '<div class="card"><h3>'+title+'</h3>'+(sub?'<p class="note" style="margin:0 0 6px">'+sub+'</p>':'')+'<div class="chart" style="height:'+hgt+'px"><canvas id="'+id+'"></canvas></div></div>'; }
+  return sel+kp+table
+    +box('Straight % by club','Share of each club\'s shots that went straight. Number in brackets is the shot count.','c1',h)
+    +box('Slice vs hook','Slice goes left, hook goes right, as % of all shots. Mis-hits are not counted as either.','c2',h+20)
+    +box('Mis-hit % by club','Fat, thin or topped, as % of each club\'s shots.','c3',h)
+    +box('Flight height mix','Low, middle and high as % of solid shots.','c4',h+20)
+    +box('Trend by round','Straight % and mis-hit % for each round.','c5',280);
+}
+
+/* ---- charts ---- */
+function destroyCharts(){ charts.forEach(function(c){try{c.destroy();}catch(e){}}); charts=[]; }
+function drawCharts(){
+  if(typeof Chart==='undefined'){
+    var boxes=document.querySelectorAll('.chart');
+    for(var i=0;i<boxes.length;i++) boxes[i].innerHTML='<p class="note">Charts did not load. Check your connection and reload. The leaderboard table above has the same numbers.</p>';
+    return;
+  }
+  var d=statsShots(), agg=aggClubs(d.shots);
+  var labels=agg.map(function(a){return a.club+' ('+a.n+')';});
+  var G='#008450',Y='#C99400',B='#2F6FB5',R='#9B3B2F';
+  Chart.defaults.font.family="'Roboto Condensed','Arial Narrow',system-ui,sans-serif";
+  Chart.defaults.font.size=13; Chart.defaults.color='#3d4d44';
+  var grid={color:'#E4EAE5'};
+  var pctTick=function(v){return Math.abs(v)+'%';};
+  function mk(id,cfg){ var el=document.getElementById(id); if(!el) return; charts.push(new Chart(el,cfg)); }
+  function hbar(id,data,color,name){
+    mk(id,{type:'bar',data:{labels:labels,datasets:[{label:name,data:data,backgroundColor:color,borderRadius:4,barThickness:16}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return name+': '+c.parsed.x+'%';}}}},
+        scales:{x:{min:0,max:100,grid:grid,ticks:{callback:pctTick}},y:{grid:{display:false}}}}});
+  }
+  hbar('c1',agg.map(function(a){return Math.round(100*a.straight/a.n);}),G,'Straight');
+  mk('c2',{type:'bar',data:{labels:labels,datasets:[
+      {label:'Slice',data:agg.map(function(a){return -Math.round(100*a.slice/a.n);}),backgroundColor:Y,borderRadius:4,barThickness:16,borderColor:'#fff',borderWidth:1},
+      {label:'Hook',data:agg.map(function(a){return Math.round(100*a.hook/a.n);}),backgroundColor:B,borderRadius:4,barThickness:16,borderColor:'#fff',borderWidth:1}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+Math.abs(c.parsed.x)+'%';}}}},
+      scales:{x:{stacked:true,min:-60,max:60,grid:grid,ticks:{callback:pctTick}},y:{stacked:true,grid:{display:false}}}}});
+  hbar('c3',agg.map(function(a){return Math.round(100*a.mis/a.n);}),R,'Mis-hit');
+  var fl=function(k){return agg.map(function(a){return a.flightN?Math.round(100*a[k]/a.flightN):0;});};
+  mk('c4',{type:'bar',data:{labels:labels,datasets:[
+      {label:'Low',data:fl('low'),backgroundColor:'#7CC3A0',borderColor:'#fff',borderWidth:2,barThickness:16},
+      {label:'Middle',data:fl('mid'),backgroundColor:'#2E9E6E',borderColor:'#fff',borderWidth:2,barThickness:16},
+      {label:'High',data:fl('high'),backgroundColor:'#006747',borderColor:'#fff',borderWidth:2,barThickness:16}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+c.parsed.x+'%';}}}},
+      scales:{x:{stacked:true,min:0,max:100,grid:grid,ticks:{callback:pctTick}},y:{stacked:true,grid:{display:false}}}}});
+  var ss=d.sessions.slice().reverse();
+  var tl=ss.map(function(s){return fmtShort(s.date);});
+  var tg=ss.map(function(s){var x=sessStats(sessionShots(s.id));return x.n?Math.round(100*x.good/x.n):0;});
+  var tm=ss.map(function(s){var x=sessStats(sessionShots(s.id));return x.n?Math.round(100*x.mis/x.n):0;});
+  mk('c5',{type:'line',data:{labels:tl,datasets:[
+      {label:'Straight',data:tg,borderColor:G,backgroundColor:G,borderWidth:2,pointRadius:4,pointHoverRadius:6,tension:.25},
+      {label:'Mis-hit',data:tm,borderColor:R,backgroundColor:R,borderWidth:2,pointRadius:4,pointHoverRadius:6,tension:.25}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+c.parsed.y+'%';}}}},
+      scales:{y:{min:0,max:100,grid:grid,ticks:{callback:function(v){return v+'%';}}},x:{grid:{display:false}}}}});
+}
+
+/* ---- settings ---- */
+function settingsView(){
+  var url=scriptUrl(), n=Object.keys(store.shots).length, pend=pendingCount();
+  var msg='';
+  if(ui.syncMsg) msg='<div class="status-line '+(ui.syncMsg.ok?'ok':'bad')+'">'+esc(ui.syncMsg.text)+'</div>';
+  var state = !url ? 'Not connected. Shots are saved on this device only.' : (sync.error ? 'Last sync failed: '+sync.error : (pend? pend+' entries waiting to sync.' : 'Everything is synced.'));
+  return '<div class="card"><h2>Google Sheet sync</h2>'
+    +'<p class="muted small" style="margin:0 0 6px">Paste the Web app URL from your Apps Script deployment (it ends in /exec). A URL saved here overrides the one in config.js.</p>'
+    +'<label class="f" for="surl">Script URL</label><input type="url" id="surl" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(lsGet('gr.url')||url)+'" autocapitalize="off" autocorrect="off" spellcheck="false">'
+    +'<div class="btns"><button class="btn" data-act="saveUrl">Save and sync</button><button class="btn alt" data-act="syncNow">Sync now</button></div>'
+    +msg
+    +'<p class="note">'+esc(state)+' This device holds '+n+' shots.</p></div>'
+    +'<div class="card"><h3>About</h3><p class="note" style="margin:0">Shots save on your phone first, then sync to the Sheet in the background. Editing a shot overwrites it in the Sheet. Open a round in History to fix a mis-tap.</p></div>';
+}
+
+/* ================= modal + toast ================= */
+function openEdit(id){
+  var s=store.shots[id]; if(!s) return;
+  ui.edit={id:id,dir:s.direction||'Straight',flight:s.flight||'Middle',mishit:s.mishit==='Y',distance:s.distance||'On target'};
+  renderEdit();
+}
+function renderEdit(){
+  var e=ui.edit; if(!e) return; var s=store.shots[e.id];
+  var m=document.getElementById('modal');
+  m.className='scrim';
+  m.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="Edit shot">'
+    +'<h2 style="font-size:22px">Edit shot</h2><p class="muted small" style="margin:2px 0 0">'+esc(s.club)+', hole '+s.hole+', shot '+s.shotInHole+' of '+s.shotsInHole+'</p>'
+    +'<div class="board" style="margin-top:12px">'
+    +'<div class="small" style="opacity:.9">Distance</div>'
+    +'<div class="seg" role="group" aria-label="Distance">'+DISTS.map(function(d){return '<button data-act="editDist" data-v="'+d+'" class="'+(e.distance===d?'on':'')+'">'+d+'</button>';}).join('')+'</div>'
+    +nineBox(e.dir,e.flight,e.mishit,'editPick')
+    +'<button class="mishit'+(e.mishit?' sel':'')+'" data-act="editMis">Mis-hit</button></div>'
+    +'<div class="btns two"><button class="btn alt" data-act="closeModal">Cancel</button><button class="btn" data-act="saveEdit">Save</button></div></div>';
+}
+function askEnd(){
+  var m=document.getElementById('modal'); m.className='scrim';
+  var n=sessionShots(store.active).length;
+  m.innerHTML='<div class="sheet" role="dialog" aria-modal="true"><h2 style="font-size:22px">End this round?</h2>'
+    +'<p class="muted" style="margin:6px 0 0">'+(n? 'You have logged '+n+' shots. They are kept and the round shows in History.' : 'No shots are logged yet, so this round will be discarded.')+'</p>'
+    +'<div class="btns two"><button class="btn alt" data-act="closeModal">Keep going</button><button class="btn danger" data-act="confirmEnd">End round</button></div></div>';
+}
+function closeModal(){ var m=document.getElementById('modal'); m.className='hidden'; m.innerHTML=''; ui.edit=null; }
+var toastTimer=null;
+function toast(t){
+  var el=document.getElementById('toast'); el.textContent=t; el.className='toast';
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){el.className='toast hidden';},2600);
+}
+
+/* ================= events ================= */
+document.addEventListener('click',function(ev){
+  var el=ev.target.closest('[data-act]'); if(!el) return;
+  var a=el.dataset.act;
+  switch(a){
+    case 'tab': ui.tab=el.dataset.tab; ui.syncMsg=null; render(); break;
+    case 'toggleClub':
+      var i=ui.setup.clubs.indexOf(el.dataset.club);
+      if(i===-1) ui.setup.clubs.push(el.dataset.club); else ui.setup.clubs.splice(i,1);
+      var y=window.scrollY; view(); window.scrollTo(0,y); break;
+    case 'allClubs': ui.setup.clubs=CLUBS.map(function(c){return c.name;}); y=window.scrollY; view(); window.scrollTo(0,y); break;
+    case 'noClubs': ui.setup.clubs=[]; y=window.scrollY; view(); window.scrollTo(0,y); break;
+    case 'balls': ui.setup.balls=Number(el.dataset.n); y=window.scrollY; view(); window.scrollTo(0,y); break;
+    case 'start': startSession(); break;
+    case 'dist': ui.distance=el.dataset.v; ui.distTouched=true; y=window.scrollY; view(); window.scrollTo(0,y); break;
+    case 'outcome': logShot({dir:el.dataset.dir,flight:el.dataset.flight,mishit:false}); break;
+    case 'mishit': logShot({mishit:true}); break;
+    case 'showAll': ui.showAll=!ui.showAll; y=window.scrollY; view(); window.scrollTo(0,y); break;
+    case 'askEnd': askEnd(); break;
+    case 'confirmEnd': endSession(); break;
+    case 'newRound': ui.summaryId=''; render(); break;
+    case 'histToggle': ui.open[el.dataset.id]=!ui.open[el.dataset.id]; y=window.scrollY; view(); window.scrollTo(0,y); break;
+    case 'editShot': openEdit(el.dataset.id); break;
+    case 'editPick': ui.edit.dir=el.dataset.dir; ui.edit.flight=el.dataset.flight; ui.edit.mishit=false; renderEdit(); break;
+    case 'editMis': ui.edit.mishit=true; renderEdit(); break;
+    case 'editDist': ui.edit.distance=el.dataset.v; renderEdit(); break;
+    case 'saveEdit': saveEdit(); break;
+    case 'closeModal': closeModal(); break;
+    case 'saveUrl': saveUrl(); break;
+    case 'syncNow': syncNow(); break;
+  }
+});
+document.addEventListener('input',function(ev){
+  if(ev.target.id==='sballs') ui.setup.balls=ev.target.value;
+  if(ev.target.id==='sdate') ui.setup.date=ev.target.value;
+});
+document.addEventListener('change',function(ev){
+  if(ev.target.id==='sdate') ui.setup.date=ev.target.value;
+  if(ev.target.id==='range'){ ui.range=ev.target.value; view(); }
+});
+document.getElementById('modal').addEventListener('click',function(ev){ if(ev.target.id==='modal') closeModal(); });
+
+function saveUrl(){
+  var v=(document.getElementById('surl').value||'').trim();
+  lsSet('gr.url',v); sync.error='';
+  if(!v){ ui.syncMsg={ok:true,text:'URL cleared. Shots stay on this device.'}; render(); return; }
+  Object.keys(store.shots).forEach(markShot); Object.keys(store.sessions).forEach(markSession); persist();
+  ui.syncMsg={ok:true,text:'Connecting...'}; view(); updatePill();
+  flush().then(function(r){
+    if(!r.ok) throw new Error(r.error||'Could not send to the script.');
+    return pull();
+  }).then(function(p){
+    if(!p.ok) throw new Error(p.error||'Could not read from the script.');
+    ui.syncMsg={ok:true,text:'Connected. '+Object.keys(store.shots).length+' shots synced.'};
+  }).catch(function(e){
+    ui.syncMsg={ok:false,text:(e&&e.message)||'Could not connect.'};
+  }).then(function(){ if(ui.tab==='settings') view(); updatePill(); });
+}
+function syncNow(){
+  if(!scriptUrl()){ ui.syncMsg={ok:false,text:'Add the script URL first.'}; view(); return; }
+  ui.syncMsg={ok:true,text:'Syncing...'}; view();
+  flush().then(function(r){ if(r.ok===false && r.error) throw new Error(r.error); return pull(); })
+    .then(function(p){ if(!p.ok) throw new Error(p.error||'Could not read from the script.'); ui.syncMsg={ok:true,text:'Synced. '+Object.keys(store.shots).length+' shots on this device.'}; })
+    .catch(function(e){ ui.syncMsg={ok:false,text:(e&&e.message)||'Sync failed.'}; })
+    .then(function(){ if(ui.tab==='settings') view(); updatePill(); });
+}
+
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible' && scriptUrl()){ flush().then(function(){ if(Date.now()-sync.lastPull>20000) pull().then(function(){ if(ui.tab!=='play'||!activeSession()) view(); }); }); }
+});
+window.addEventListener('online',function(){ queueFlush(300); });
+
+/* ================= boot ================= */
+window.__gr={CLUBS:CLUBS,HOLES:HOLES,holeSequence:holeSequence,buildPlan:buildPlan,store:store,flush:flush,pull:pull,sync:sync};
+render();
+if(scriptUrl()){ pull().then(function(){ if(!activeSession()) view(); updatePill(); }); queueFlush(1500); }
+})();
+</script>
+</body>
+</html>
