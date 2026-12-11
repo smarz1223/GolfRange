@@ -115,11 +115,27 @@ input[type=date],input[type=number],input[type=url],input[type=text]{width:100%;
 .tile{min-height:66px;border:0;border-radius:6px;background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.28);position:relative}
 .tile.good{background:var(--gold-soft)}
 .tile:active{background:var(--gold);transform:translateY(1px);box-shadow:none}
-.tile.sel{background:var(--gold);outline:3px solid #fff;outline-offset:1px}
-.tile.sel::after{content:"\2713";color:var(--green-deep);font-weight:800;font-size:26px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.tile.sel{background:var(--gold);outline:3px solid #fff;outline-offset:1px;animation:pop .24s ease-out}
+.chk{display:none;position:absolute;inset:0;margin:auto;width:36px;height:36px;fill:none;stroke:var(--green-deep);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:0}
+.tile.sel .chk,.mishit.sel .chk{display:block;animation:draw .3s ease-out .04s both}
+@keyframes draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes pop{0%{transform:scale(.88)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
 .mishit{display:block;width:100%;margin-top:9px;min-height:56px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:700;font-size:20px;box-shadow:0 2px 0 rgba(0,0,0,.35)}
 .mishit:active{background:#7a2c22}
-.mishit.sel{outline:3px solid #fff;outline-offset:1px}
+.mishit{position:relative}
+.mishit.sel{outline:3px solid #fff;outline-offset:1px;animation:pop .24s ease-out}
+.mishit .chk{left:16px;right:auto;margin:auto 0;width:30px;height:30px;stroke:#fff}
+.navrow{display:grid;grid-template-columns:1fr 1.7fr;gap:10px;margin-top:12px}
+.nbtn{min-height:58px;border-radius:6px;border:0;font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center;gap:8px}
+.nbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.nbtn.back{background:transparent;color:#fff;border:2px solid #fff}
+.nbtn.submit{background:var(--gold);color:var(--green-deep);box-shadow:0 2px 0 rgba(0,0,0,.3)}
+.nbtn.submit:active{background:#E6BC00}
+.nbtn[disabled]{opacity:.4;cursor:default}
+.edtag{display:inline-block;margin-left:8px;background:var(--gold);color:var(--green-deep);border-radius:5px;padding:1px 8px;font-size:13px;font-weight:700;vertical-align:middle}
+.sort{background:none;border:0;color:inherit;font:inherit;font-weight:700;padding:0;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.sort .arr{font-size:11px;opacity:.5;min-width:10px;text-align:left}
+th[aria-sort=ascending] .arr,th[aria-sort=descending] .arr{opacity:1;color:var(--gold)}
 .mishit .m-sub{display:block;font-size:13px;font-weight:400;opacity:.9}
 
 /* lists */
@@ -146,7 +162,7 @@ table.lb th:first-child,table.lb td:first-child{text-align:left;position:sticky;
 table.lb th:first-child{background:var(--green)}
 table.lb td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);background:#fff}
 table.lb tr:nth-child(even) td{background:#F6F9F6}
-table.lb td:first-child{font-weight:700;font-family:var(--serif)}
+table.lb td:first-child{font-weight:700;font-family:var(--serif);white-space:nowrap}
 table.lb td.hi{color:var(--green);font-weight:700}
 table.lb td.lo{color:var(--red);font-weight:700}
 .chart{position:relative;width:100%}
@@ -171,7 +187,7 @@ select{font:inherit;font-size:17px;padding:9px 10px;border:1px solid #B5C3B9;bor
 .scrim{position:fixed;inset:0;background:rgba(0,30,20,.6);z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
 .sheet .board{margin:10px 0}
-.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));background:var(--green-deep);color:#fff;border-radius:8px;padding:10px 14px;z-index:60;font-size:16px;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.3);border-left:5px solid var(--gold)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(62px + env(safe-area-inset-bottom));pointer-events:none;background:var(--green-deep);color:#fff;border-radius:8px;padding:10px 14px;z-index:60;font-size:16px;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.3);border-left:5px solid var(--gold)}
 .hidden{display:none}
 .status-line{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:16px}
 .status-line.ok{background:#E6F2EB;color:var(--green-deep)}
@@ -375,7 +391,8 @@ var ui = {
   },
   distance:'On target', distTouched:false,
   summaryId:'', showAll:false, open:{}, range:'all',
-  edit:null, lastBusy:0, syncMsg:null
+  edit:null, lastBusy:0, syncMsg:null,
+  pending:null, cursor:0, cursorSess:'', sort:{key:'bag',dir:'asc'}
 };
 var charts=[];
 
@@ -482,31 +499,35 @@ function startSession(){
   if(!(balls>=1 && balls<=500)){ toast('Enter a ball count from 1 to 500.'); return; }
   var plan=buildPlan(balls,s.clubs);
   var sess={id:newId(),date:s.date||todayStr(),ts:new Date().toISOString(),balls:plan.length,clubs:s.clubs.slice(),plan:plan,planJson:planToJson(plan),status:'active',updated:new Date().toISOString()};
-  store.sessions[sess.id]=sess; store.active=sess.id; ui.summaryId=''; ui.distance='On target'; ui.distTouched=false; ui.showAll=false;
+  store.sessions[sess.id]=sess; store.active=sess.id; ui.summaryId=''; ui.cursorSess=''; ui.pending=null; ui.distance='On target'; ui.distTouched=false; ui.showAll=false;
   lsSet('gr.setup',JSON.stringify({clubs:s.clubs,balls:balls}));
   persist(); render();
 }
 
-function logShot(outcome){
-  var now=Date.now(); if(now-ui.lastBusy<300) return; ui.lastBusy=now;
+function submitShot(){
+  var now=Date.now(); if(now-ui.lastBusy<400) return;
   var sess=activeSession(); if(!sess) return;
-  var slot=nextSlot(sess); if(!slot) return;
-  var mis=!!outcome.mishit;
-  var dist=ui.distance;
-  if(mis && !ui.distTouched) dist='Short';
-  var shot={id:sess.id+'|'+slot.n,sessionId:sess.id,date:sess.date,ts:new Date().toISOString(),n:slot.n,hole:slot.hole,par:slot.par,yards:slot.yards,
+  var p=ui.pending; if(!p){ toast('Pick a result first.'); return; }
+  var slot=sess.plan[ui.cursor-1]; if(!slot) return;
+  ui.lastBusy=now;
+  var id=sess.id+'|'+slot.n, prev=store.shots[id], mis=!!p.mishit;
+  var shot={id:id,sessionId:sess.id,date:sess.date,ts:prev?prev.ts:new Date().toISOString(),n:slot.n,hole:slot.hole,par:slot.par,yards:slot.yards,
     shotInHole:slot.shotInHole,shotsInHole:slot.shotsInHole,club:slot.club,
-    direction:mis?'':outcome.dir,flight:mis?'':outcome.flight,mishit:mis?'Y':'N',distance:dist,good:(!mis&&outcome.dir==='Straight')?'Y':'N',remaining:slot.remaining};
-  store.shots[shot.id]=shot; markShot(shot.id);
-  var finished = !nextSlot(sess);
+    direction:mis?'':p.dir,flight:mis?'':p.flight,mishit:mis?'Y':'N',distance:ui.distance,good:(!mis&&p.dir==='Straight')?'Y':'N',remaining:slot.remaining};
+  store.shots[id]=shot; markShot(id);
   sess.updated=new Date().toISOString();
-  if(finished){ sess.status='done'; store.active=''; ui.summaryId=sess.id; }
+  var nx=nextSlot(sess);
+  if(!nx){ sess.status='done'; store.active=''; ui.summaryId=sess.id; ui.cursorSess=''; ui.pending=null; }
+  else { ui.cursor=nx.n; loadPending(sess); }   // an edit jumps back to the live shot
   markSession(sess.id);
   persist(); queueFlush();
-  ui.distance='On target'; ui.distTouched=false;
   if(navigator.vibrate){ try{navigator.vibrate(15);}catch(e){} }
-  toast('Logged: '+shot.club+', '+outcomeText(shot)+', '+shot.distance);
+  toast((prev?'Updated: ':'Logged: ')+shot.club+', '+outcomeText(shot)+', '+shot.distance);
   render();
+}
+function goBack(){
+  var sess=activeSession(); if(!sess||ui.cursor<=1) return;
+  ui.cursor--; loadPending(sess); render();
 }
 
 function endSession(){
@@ -514,10 +535,10 @@ function endSession(){
   var shots=sessionShots(sess.id);
   if(!shots.length){
     delete store.sessions[sess.id]; delete store.dirtySessions[sess.id];
-    store.active=''; persist(); closeModal(); render(); return;
+    store.active=''; ui.cursorSess=''; ui.pending=null; persist(); closeModal(); render(); return;
   }
   sess.status='done'; sess.updated=new Date().toISOString();
-  store.active=''; ui.summaryId=sess.id; markSession(sess.id);
+  store.active=''; ui.cursorSess=''; ui.pending=null; ui.summaryId=sess.id; markSession(sess.id);
   persist(); queueFlush(); closeModal(); render();
 }
 
@@ -574,6 +595,10 @@ function setupView(){
     +'<div class="btns"><button class="btn" data-act="start">Start round</button></div></div>';
 }
 
+var CHK='<svg class="chk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function misBtn(act,sel,sub){
+  return '<button class="mishit'+(sel?' sel':'')+'" data-act="'+act+'" aria-pressed="'+sel+'">'+CHK+'Mis-hit'+(sub?'<span class="m-sub">'+sub+'</span>':'')+'</button>';
+}
 function distSeg(cur){
   return '<div class="seg" role="group" aria-label="Distance">'+DISTS.map(function(d){
     return '<button data-act="dist" data-v="'+d+'" class="'+(cur===d?'on':'')+'" aria-pressed="'+(cur===d)+'">'+d+'</button>';
@@ -585,31 +610,64 @@ function nineBox(selDir,selFlight,selMis,act){
     h+='<div class="rowh">'+f+'</div>';
     DIRS.forEach(function(d){
       var sel=(!selMis && selDir===d && selFlight===f);
-      h+='<button class="tile'+(d==='Straight'?' good':'')+(sel?' sel':'')+'" data-act="'+act+'" data-flight="'+f+'" data-dir="'+d+'" aria-label="'+f+' '+d+'"></button>';
+      h+='<button class="tile'+(d==='Straight'?' good':'')+(sel?' sel':'')+'" data-act="'+act+'" data-flight="'+f+'" data-dir="'+d+'" aria-label="'+f+' '+d+'" aria-pressed="'+sel+'">'+CHK+'</button>';
     });
   });
   return h+'</div>';
 }
 
+function loadPending(sess){
+  var slot=sess.plan[ui.cursor-1], shot=slot&&store.shots[sess.id+'|'+slot.n];
+  if(shot){ ui.pending={dir:shot.direction,flight:shot.flight,mishit:shot.mishit==='Y'}; ui.distance=shot.distance||'On target'; ui.distTouched=true; }
+  else { ui.pending=null; ui.distance='On target'; ui.distTouched=false; }
+}
+function ensureCursor(sess){
+  if(ui.cursorSess!==sess.id){
+    ui.cursorSess=sess.id;
+    var nx=nextSlot(sess); ui.cursor=nx?nx.n:1; loadPending(sess);
+  }
+}
+var BACK_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>';
+
 function sessionView(sess){
-  var slot=nextSlot(sess); if(!slot) return setupView();
+  ensureCursor(sess);
+  var slot=sess.plan[ui.cursor-1]; if(!slot) return setupView();
   var shots=sessionShots(sess.id), logged=shots.length, total=sess.plan.length;
+  var isLogged=!!store.shots[sess.id+'|'+slot.n];
   var togo = slot.shotInHole===1 ? slot.yards : slot.remaining;
+  var p=ui.pending;
   var recent=shots.slice().reverse(); var list=ui.showAll?recent:recent.slice(0,5);
-  var recHtml=list.map(function(s){ return recRow(s); }).join('');
+  var recHtml=list.map(function(x){ return recRow(x); }).join('');
   return '<div class="board">'
     +'<div class="hole-head"><div class="holeno">'+slot.hole+'</div><div class="hole-meta"><b>Hole '+slot.hole+'</b><div class="sub">Par '+slot.par+', '+slot.yards+' yds</div></div></div>'
-    +'<div class="shotline"><div><div class="small" style="opacity:.85">Shot '+slot.shotInHole+' of '+slot.shotsInHole+'</div><div class="club">'+esc(slot.club)+'</div></div>'
+    +'<div class="shotline"><div><div class="small" style="opacity:.9">Shot '+slot.shotInHole+' of '+slot.shotsInHole+(isLogged?'<span class="edtag">Editing logged shot</span>':'')+'</div><div class="club">'+esc(slot.club)+'</div></div>'
     +'<div class="togo">to go<b>~'+togo+' yds</b></div></div>'
     +'<div class="prog"><i style="width:'+Math.round(100*logged/total)+'%"></i></div>'
-    +'<div class="progtxt"><span>Ball '+(logged+1)+' of '+total+'</span><span>'+logged+' logged</span></div>'
+    +'<div class="progtxt"><span>Ball '+slot.n+' of '+total+'</span><span>'+logged+' logged</span></div>'
     +distSeg(ui.distance)
-    +nineBox('','',false,'outcome')
-    +'<button class="mishit" data-act="mishit">Mis-hit<span class="m-sub">fat, thin, topped, barely went</span></button>'
+    +nineBox(p&&p.dir||'',p&&p.flight||'',!!(p&&p.mishit),'outcome')
+    +misBtn('mishit',!!(p&&p.mishit),'fat, thin, topped, barely went')
+    +'<div class="navrow"><button class="nbtn back" data-act="back" aria-label="Back to previous shot"'+(ui.cursor<=1?' disabled':'')+'>'+BACK_SVG+'Back</button>'
+    +'<button class="nbtn submit" data-act="submit"'+(p?'':' disabled')+'>Submit</button></div>'
     +'</div>'
     +(shots.length?'<div class="card" style="margin-top:12px"><div class="row-between"><h3>Recent shots</h3><span class="muted small">tap to edit</span></div>'+recHtml
       +(shots.length>5?'<div class="linkrow"><button class="link" data-act="showAll">'+(ui.showAll?'Show last 5':'Show all '+shots.length)+'</button></div>':'')+'</div>':'')
     +'<div class="btns"><button class="btn danger" data-act="askEnd">End round</button></div>';
+}
+
+// Update the selection, distance toggle and Submit state without re-rendering,
+// so the checkmark animation only plays on the box that was just tapped.
+function paintBoard(){
+  var p=ui.pending, root=document.getElementById('view');
+  var tiles=root.querySelectorAll('.tile');
+  for(var i=0;i<tiles.length;i++){
+    var t=tiles[i], on=!!p && !p.mishit && t.dataset.dir===p.dir && t.dataset.flight===p.flight;
+    t.classList.toggle('sel',on); t.setAttribute('aria-pressed',on);
+  }
+  var m=root.querySelector('.mishit'); if(m){ var mo=!!(p&&p.mishit); m.classList.toggle('sel',mo); m.setAttribute('aria-pressed',mo); }
+  var segs=root.querySelectorAll('.seg button');
+  for(var j=0;j<segs.length;j++){ var on2=segs[j].dataset.v===ui.distance; segs[j].classList.toggle('on',on2); segs[j].setAttribute('aria-pressed',on2); }
+  var sb=root.querySelector('.nbtn.submit'); if(sb) sb.disabled=!p;
 }
 
 function recRow(s){
@@ -689,19 +747,53 @@ function aggClubs(shots){
   });
   return CLUBS.map(function(c){return m[c.name];}).filter(function(a){return a.n>0;});
 }
+var LB_COLS=[['bag','Club'],['n','Shots'],['straight','Straight'],['mis','Mis-hit'],['slice','Slice'],['hook','Hook'],['short','Short'],['long','Long']];
+function bagIndex(name){ for(var i=0;i<CLUBS.length;i++) if(CLUBS[i].name===name) return i; return 99; }
+function lbVal(a,k){
+  switch(k){
+    case 'bag': return bagIndex(a.club);
+    case 'n': return a.n;
+    case 'straight': return a.straight/a.n;
+    case 'mis': return a.mis/a.n;
+    case 'slice': return a.slice/a.n;
+    case 'hook': return a.hook/a.n;
+    case 'short': return a.solid? a.short/a.solid : null;
+    case 'long': return a.solid? a.long/a.solid : null;
+  }
+  return 0;
+}
+function lbInner(agg){
+  var best='', worst='';
+  agg.forEach(function(a){
+    if(a.n<5) return;
+    var b=agg.filter(function(x){return x.club===best;})[0], w=agg.filter(function(x){return x.club===worst;})[0];
+    if(!b || a.straight/a.n>b.straight/b.n) best=a.club;
+    if(!w || a.mis/a.n>w.mis/w.n) worst=a.club;
+  });
+  var k=ui.sort.key, dir=ui.sort.dir==='asc'?1:-1;
+  var rows=agg.slice().sort(function(a,b){
+    var va=lbVal(a,k), vb=lbVal(b,k), na=va===null, nb=vb===null;
+    if(na!==nb) return na?1:-1;
+    var d=(va-vb)*dir; if(d) return d;
+    return bagIndex(a.club)-bagIndex(b.club);
+  });
+  var head='<thead><tr>'+LB_COLS.map(function(c){
+    var on=c[0]===k, arrow=on?(ui.sort.dir==='asc'?'▲':'▼'):'↕';
+    return '<th aria-sort="'+(on?(ui.sort.dir==='asc'?'ascending':'descending'):'none')+'"><button class="sort" data-act="sort" data-key="'+c[0]+'" aria-label="Sort by '+c[1]+'">'+c[1]+'<span class="arr">'+arrow+'</span></button></th>';
+  }).join('')+'</tr></thead>';
+  var body='<tbody>'+rows.map(function(a){
+    return '<tr><td>'+esc(a.club)+'</td><td>'+a.n+'</td><td class="'+(a.club===best?'hi':'')+'">'+pct(a.straight,a.n)+'</td><td class="'+(a.club===worst?'lo':'')+'">'+pct(a.mis,a.n)+'</td><td>'+pct(a.slice,a.n)+'</td><td>'+pct(a.hook,a.n)+'</td><td>'+pct(a.short,a.solid)+'</td><td>'+pct(a.long,a.solid)+'</td></tr>';
+  }).join('')+'</tbody>';
+  return head+body;
+}
 function statsView(){
   var d=statsShots();
   var sel='<div class="row-between" style="margin-bottom:12px"><h2 style="font-size:23px">Stats</h2><select id="range" aria-label="Range"><option value="all"'+(ui.range==='all'?' selected':'')+'>All rounds</option><option value="last5"'+(ui.range==='last5'?' selected':'')+'>Last 5 rounds</option><option value="last30"'+(ui.range==='last30'?' selected':'')+'>Last 30 days</option></select></div>';
   if(!d.shots.length) return sel+'<div class="card empty"><p>No shots in this range yet. Log a round on the Play tab and your numbers show up here.</p></div>';
   var st=sessStats(d.shots), agg=aggClubs(d.shots);
   var kp='<div class="kpis"><div class="kpi"><b>'+st.n+'</b><span>Shots</span></div><div class="kpi"><b>'+pct(st.good,st.n)+'</b><span>Straight</span></div><div class="kpi bad"><b>'+pct(st.mis,st.n)+'</b><span>Mis-hit</span></div><div class="kpi"><b>'+d.sessions.length+'</b><span>Rounds</span></div></div>';
-  var bestS=-1, worstM=-1;
-  agg.forEach(function(a,i){ if(a.n>=5){ if(bestS<0||a.straight/a.n>agg[bestS].straight/agg[bestS].n) bestS=i; if(worstM<0||a.mis/a.n>agg[worstM].mis/agg[worstM].n) worstM=i; } });
-  var rows=agg.map(function(a,i){
-    return '<tr><td>'+esc(a.club)+'</td><td>'+a.n+'</td><td class="'+(i===bestS?'hi':'')+'">'+pct(a.straight,a.n)+'</td><td class="'+(i===worstM?'lo':'')+'">'+pct(a.mis,a.n)+'</td><td>'+pct(a.slice,a.n)+'</td><td>'+pct(a.hook,a.n)+'</td><td>'+pct(a.short,a.solid)+'</td><td>'+pct(a.long,a.solid)+'</td></tr>';
-  }).join('');
-  var table='<div class="card"><h2>Club leaderboard</h2><div class="scroll"><table class="lb"><thead><tr><th>Club</th><th>Shots</th><th>Straight</th><th>Mis-hit</th><th>Slice</th><th>Hook</th><th>Short</th><th>Long</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    +'<p class="note">Straight, slice, hook and mis-hit add to 100% of a club\'s shots. Short and long count solid shots only. Green and red mark the best straight and worst mis-hit rate (5+ shots).</p></div>';
+  var table='<div class="card"><h2>Club leaderboard</h2><div class="scroll"><table class="lb" id="lbtbl">'+lbInner(agg)+'</table></div>'
+    +'<p class="note">Tap a column heading to sort, tap again to reverse. Straight, slice, hook and mis-hit add to 100% of a club\'s shots. Short and long count solid shots only. Green and red mark the best straight and worst mis-hit rate (5+ shots).</p></div>';
   var h=agg.length*30+70;
   function box(title,sub,id,hgt){ return '<div class="card"><h3>'+title+'</h3>'+(sub?'<p class="note" style="margin:0 0 6px">'+sub+'</p>':'')+'<div class="chart" style="height:'+hgt+'px"><canvas id="'+id+'"></canvas></div></div>'; }
   return sel+kp+table
@@ -789,7 +881,7 @@ function renderEdit(){
     +'<div class="small" style="opacity:.9">Distance</div>'
     +'<div class="seg" role="group" aria-label="Distance">'+DISTS.map(function(d){return '<button data-act="editDist" data-v="'+d+'" class="'+(e.distance===d?'on':'')+'">'+d+'</button>';}).join('')+'</div>'
     +nineBox(e.dir,e.flight,e.mishit,'editPick')
-    +'<button class="mishit'+(e.mishit?' sel':'')+'" data-act="editMis">Mis-hit</button></div>'
+    +misBtn('editMis',e.mishit,'')+'</div>'
     +'<div class="btns two"><button class="btn alt" data-act="closeModal">Cancel</button><button class="btn" data-act="saveEdit">Save</button></div></div>';
 }
 function askEnd(){
@@ -803,7 +895,7 @@ function closeModal(){ var m=document.getElementById('modal'); m.className='hidd
 var toastTimer=null;
 function toast(t){
   var el=document.getElementById('toast'); el.textContent=t; el.className='toast';
-  clearTimeout(toastTimer); toastTimer=setTimeout(function(){el.className='toast hidden';},2600);
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){el.className='toast hidden';},1800);
 }
 
 /* ================= events ================= */
@@ -820,9 +912,22 @@ document.addEventListener('click',function(ev){
     case 'noClubs': ui.setup.clubs=[]; y=window.scrollY; view(); window.scrollTo(0,y); break;
     case 'balls': ui.setup.balls=Number(el.dataset.n); y=window.scrollY; view(); window.scrollTo(0,y); break;
     case 'start': startSession(); break;
-    case 'dist': ui.distance=el.dataset.v; ui.distTouched=true; y=window.scrollY; view(); window.scrollTo(0,y); break;
-    case 'outcome': logShot({dir:el.dataset.dir,flight:el.dataset.flight,mishit:false}); break;
-    case 'mishit': logShot({mishit:true}); break;
+    case 'dist': ui.distance=el.dataset.v; ui.distTouched=true; paintBoard(); break;
+    case 'outcome':
+      ui.pending={dir:el.dataset.dir,flight:el.dataset.flight,mishit:false};
+      if(!ui.distTouched) ui.distance='On target';
+      paintBoard(); if(navigator.vibrate){ try{navigator.vibrate(8);}catch(e){} } break;
+    case 'mishit':
+      ui.pending={mishit:true};
+      if(!ui.distTouched) ui.distance='Short';
+      paintBoard(); if(navigator.vibrate){ try{navigator.vibrate(8);}catch(e){} } break;
+    case 'submit': submitShot(); break;
+    case 'back': goBack(); break;
+    case 'sort':
+      var k=el.dataset.key;
+      if(ui.sort.key===k) ui.sort.dir=ui.sort.dir==='asc'?'desc':'asc';
+      else { ui.sort.key=k; ui.sort.dir=(k==='bag')?'asc':'desc'; }
+      var lt=document.getElementById('lbtbl'); if(lt) lt.innerHTML=lbInner(aggClubs(statsShots().shots)); break;
     case 'showAll': ui.showAll=!ui.showAll; y=window.scrollY; view(); window.scrollTo(0,y); break;
     case 'askEnd': askEnd(); break;
     case 'confirmEnd': endSession(); break;
