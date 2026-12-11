@@ -264,6 +264,9 @@ function substitute(name, avail, used){
   return shorter[0] || eligible[eligible.length-1] || null;
 }
 
+// A hole ends once fewer than this many yards are left.
+var MIN_LEFT=50;
+
 function find(avail,name){ for(var i=0;i<avail.length;i++) if(avail[i].name===name) return avail[i]; return null; }
 
 // Returns [{club, remaining}] where remaining = estimated yards to go BEFORE the shot.
@@ -289,15 +292,17 @@ function holeSequence(hole, avail, rng){
   }
   if(tee) push(tee);
 
-  // Shot after a Driver: 50/50 between 5 Wood and 7 Wood.
-  if(tee && tee.name==='Driver' && count<hole.clubs && remaining>0){
-    var s2=null, f5=w5&&used.indexOf('5 Wood')===-1?w5:null, f7=w7&&used.indexOf('7 Wood')===-1?w7:null;
-    s2 = rng()<0.5 ? (f5||f7) : (f7||f5);
-    if(!s2) s2=closestUnder(remaining,avail,used);
+  // Shot after a Driver: the yardage decides first (closest club that does not go over).
+  // Only when BOTH woods fit (220+ left) is it a 50/50 between 5 Wood and 7 Wood,
+  // so 5 Wood does not dominate the long holes.
+  if(tee && tee.name==='Driver' && count<hole.clubs && remaining>=MIN_LEFT){
+    var f5=(w5 && used.indexOf('5 Wood')===-1 && w5.dist<=remaining)?w5:null,
+        f7=(w7 && used.indexOf('7 Wood')===-1 && w7.dist<=remaining)?w7:null;
+    var s2 = (f5 && f7) ? (rng()<0.5 ? f5 : f7) : closestUnder(remaining,avail,used);
     if(s2) push(s2);
   }
 
-  while(count<hole.clubs && remaining>0){
+  while(count<hole.clubs && remaining>=MIN_LEFT){
     var nx=closestUnder(remaining,avail,used);
     if(!nx || used.indexOf(nx.name)!==-1) break;
     push(nx);
